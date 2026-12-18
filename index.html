@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>العربي — منطقة الاختبار الإلكتروني | Al-Arabi Quiz Arena</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #16100a;
+      --bg-surface: rgba(34, 24, 15, 0.80);
+      --bg-surface-strong: rgba(22, 16, 10, 0.96);
+      --border-gold: rgba(212, 175, 106, 0.34);
+      --border-gold-strong: rgba(235, 200, 128, 0.65);
+      --accent: #d4af6a;
+      --accent-bright: #f5dfab;
+      --text-primary: #fdf8ee;
+      --text-secondary: #e2d1b2;
+      --text-muted: #b59d78;
+      --panel-bg: rgba(18, 13, 9, 0.97);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-base); color: var(--text-primary);
+      font-family: 'Cairo', 'Inter', sans-serif;
+    }
+    .font-ruqaa { font-family: 'Aref Ruqaa', 'Amiri', serif; }
+    .font-amiri { font-family: 'Amiri', serif; }
+    .font-cairo { font-family: 'Cairo', sans-serif; }
+    .font-inter { font-family: 'Inter', sans-serif; }
+    .num-ltr { direction: ltr; unicode-bidi: embed; font-variant-numeric: tabular-nums; }
+    .gold-gradient-text {
+      background: linear-gradient(125deg, #c79a48 0%, #fff0c7 35%, #d4af6a 62%, #f5dfab 100%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stage-glass {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-gold);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: var(--border-gold); border-radius: 999px; }
+    body.kiosk-locked {
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    .quiz-opt-btn { transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease; }
+    .quiz-opt-btn:active { transform: scale(0.985); }
+    .quiz-opt-btn.selected { border-color: var(--accent) !important; background: rgba(212, 175, 106, 0.24) !important; }
+    #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 120; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  </style>
+</head>
+<body>
+
+  <!-- QUIZ HUB / PORTAL (Candidate Entry + Admin Login + Live Scoreboard) -->
+  <div id="quiz-portal" class="fixed inset-0 z-[10] flex flex-col items-center justify-center p-5 overflow-y-auto scroll-thin" style="background: radial-gradient(circle at 50% 25%, rgba(212,175,106,0.14) 0%, #16100a 58%, #0b0704 100%);">
+    <div class="w-full max-w-4xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl border flex items-center justify-center shadow-lg" style="border-color: var(--border-gold-strong); background: var(--bg-surface);">
+            <span class="font-ruqaa text-3xl leading-none" style="color: var(--accent);">ع</span>
+          </div>
+          <div>
+            <h1 class="font-ruqaa text-3xl md:text-4xl gold-gradient-text leading-tight">اختبار العربي الإلكتروني</h1>
+            <div class="text-[11px] flex items-center gap-1.5" style="color: var(--text-muted);">
+              <span id="fb-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="fb-text">جاري الاتصال بـ Firebase...</span>
+            </div>
+          </div>
+        </div>
+        <button id="btn-quiz-open-lb" type="button" class="h-10 px-4 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 cursor-pointer hover:opacity-90" style="border-color: var(--accent); color: var(--accent-bright); background: rgba(212,175,106,0.14);">
+          <i data-lucide="trophy" class="w-4 h-4"></i> لوحة النتائج المباشرة
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Candidate Entry -->
+        <div class="stage-glass rounded-3xl p-6 md:p-7 space-y-4 border" style="border-color: rgba(16,185,129,0.5);">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center bg-emerald-500/20 border border-emerald-400/50">
+              <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+            </div>
+            <div>
+              <h2 class="font-cairo font-black text-xl" style="color: var(--accent-bright);">دخول المتسابق</h2>
+              <p class="text-[11px]" style="color: var(--text-muted);">اختبار محمي بملء الشاشة — أدخل رقمك المخصّص للبدء</p>
+            </div>
+          </div>
+          <form id="quiz-cand-login-form" class="space-y-3">
+            <input id="inp-cand-number" type="text" required placeholder="رقم المتسابق (مثال: 101)" class="w-full px-4 py-3 rounded-xl border text-center text-2xl font-black num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--accent-bright);" />
+            <div id="quiz-cand-err" class="hidden text-xs font-bold text-rose-400 bg-rose-950/50 border border-rose-500/40 rounded-lg px-3 py-2 text-center"></div>
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm cursor-pointer transition">
+              ابدأ الاختبار الآن (ملء الشاشة)
+            </button>
+          </form>
+        </div>
+
+        <!-- Admin Login (Same Firebase Email/Password) -->
+        <div class="stage-glass rounded-3xl p-6 md:p-7 space-y-4 border" style="border-color: var(--border-gold-strong);">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center border" style="border-color: var(--accent); background: rgba(212,175,106,0.14);">
+              <i data-lucide="layout-dashboard" class="w-6 h-6" style="color: var(--accent);"></i>
+            </div>
+            <div>
+              <h2 class="font-cairo font-black text-xl" style="color: var(--accent-bright);">إدارة الاختبار (المشرف)</h2>
+              <p class="text-[11px]" style="color: var(--text-muted);">إدارة الأسئلة، المتسابقين، والمراقبة المباشرة للغش</p>
+            </div>
+          </div>
+          <div id="quiz-admin-already-in" class="hidden space-y-3">
+            <div id="quiz-admin-email-lbl" class="text-xs font-bold text-emerald-300 bg-emerald-950/50 border border-emerald-500/40 rounded-xl px-3 py-2.5 text-center"></div>
+            <button id="btn-go-quiz-admin" type="button" class="w-full py-3 rounded-xl font-extrabold text-sm cursor-pointer" style="background: var(--accent); color: #16100a;">فتح لوحة إدارة الاختبار</button>
+            <button id="btn-portal-logout" type="button" class="w-full py-2 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: rgba(239,68,68,0.45); color: #fca5a5;">تسجيل الخروج</button>
+          </div>
+          <form id="quiz-admin-login-form" class="space-y-2.5">
+            <input id="inp-qadm-email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني (Admin Email)" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-inter bg-transparent outline-none num-ltr" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <input id="inp-qadm-pass" type="password" required autocomplete="current-password" placeholder="كلمة المرور (Password)" class="w-full px-3.5 py-2.5 rounded-xl border text-xs font-inter bg-transparent outline-none num-ltr" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <div id="quiz-adm-err" class="hidden text-xs font-bold text-rose-400 bg-rose-950/50 border border-rose-500/40 rounded-lg px-3 py-1.5 text-center"></div>
+            <button type="submit" class="w-full py-3 rounded-xl font-extrabold text-sm cursor-pointer transition hover:opacity-90" style="background: var(--accent); color: #16100a;">دخول إدارة الاختبار</button>
+          </form>
+        </div>
+      </div>
+      <div class="text-center text-[11px]" style="color: var(--text-muted);">قسم اللغة العربية وآدابها • جامعة دار الهدى الإسلامية • العربي ٢٠٢٦</div>
+    </div>
+  </div>
+
+  <!-- QUIZ ADMIN DASHBOARD -->
+  <div id="quiz-admin-view" class="hidden fixed inset-0 z-[20] flex flex-col overflow-hidden" style="background: var(--bg-base);">
+    <header class="px-4 md:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-3 shrink-0" style="border-color: var(--border-gold); background: var(--bg-surface-strong);">
+      <div class="flex items-center gap-3">
+        <button id="btn-qadm-home" type="button" class="h-9 px-3 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer" style="border-color: var(--border-gold); color: var(--text-primary);">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i> رجوع
+        </button>
+        <div>
+          <div class="font-cairo font-black text-base md:text-lg" style="color: var(--accent-bright);">إدارة الاختبار والمراقبة المباشرة</div>
+          <div id="qadm-summary-lbl" class="text-[11px]" style="color: var(--text-muted);">70 سؤالًا • مفتوح</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-qadm-copy-lb" type="button" class="h-9 px-3 rounded-lg border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--accent-bright);">نسخ رابط النتائج</button>
+        <button id="btn-qadm-open-lb" type="button" class="h-9 px-3 rounded-lg text-xs font-extrabold cursor-pointer flex items-center gap-1.5" style="background: var(--accent); color: #16100a;">
+          <i data-lucide="trophy" class="w-3.5 h-3.5"></i> لوحة النتائج للشاشة
+        </button>
+        <button id="btn-qadm-logout" type="button" class="h-9 px-3 rounded-lg border text-xs font-bold cursor-pointer" style="border-color: rgba(239,68,68,0.45); color: #fca5a5;">خروج</button>
+      </div>
+    </header>
+
+    <div class="px-4 md:px-6 py-2 border-b flex items-center gap-2 shrink-0 overflow-x-auto" style="border-color: var(--border-gold);">
+      <button type="button" data-qtab="candidates" class="qtab-btn px-4 py-1.5 rounded-lg border text-xs font-bold cursor-pointer whitespace-nowrap" style="border-color: var(--accent); background: var(--accent); color: #16100a;">المتسابقون والمراقبة المباشرة</button>
+      <button type="button" data-qtab="questions" class="qtab-btn px-4 py-1.5 rounded-lg border text-xs font-bold cursor-pointer whitespace-nowrap" style="border-color: var(--border-gold); color: var(--text-secondary);">الأسئلة والتعديل (<span id="qtab-qcount">70</span>)</button>
+      <button type="button" data-qtab="settings" class="qtab-btn px-4 py-1.5 rounded-lg border text-xs font-bold cursor-pointer whitespace-nowrap" style="border-color: var(--border-gold); color: var(--text-secondary);">إعدادات الحماية والاختبار</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto scroll-thin p-4 md:p-6 max-w-6xl w-full mx-auto space-y-5">
+      <!-- Candidates Tab -->
+      <div id="qtab-candidates" class="qtab-panel space-y-4">
+        <div id="qadm-cheat-banner" class="hidden p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/80 text-rose-100 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-amber-300 shrink-0"></i>
+            <span id="qadm-cheat-banner-txt" class="text-xs md:text-sm font-extrabold"></span>
+          </div>
+          <button id="btn-qadm-dismiss-alert" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 text-white cursor-pointer">إخفاء</button>
+        </div>
+
+        <div class="stage-glass rounded-2xl p-4 border space-y-3">
+          <div class="text-xs font-extrabold" style="color: var(--accent-bright);">إضافة متسابق (أو نطاق أرقام مثل 101-120)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input id="inp-add-cand-num" type="text" placeholder="الرقم أو النطاق (101 أو 101-120)" class="px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <input id="inp-add-cand-name" type="text" placeholder="اسم المتسابق (اختياري للنطاق)" class="sm:col-span-2 px-3 py-2 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <button id="btn-add-cand" type="button" class="py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">+ إضافة متسابق</button>
+          </div>
+        </div>
+
+        <div class="stage-glass rounded-2xl border overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs">
+              <thead style="background: rgba(0,0,0,0.3); color: var(--accent-bright);">
+                <tr>
+                  <th class="p-3">الرقم</th>
+                  <th class="p-3">الاسم</th>
+                  <th class="p-3">الحالة</th>
+                  <th class="p-3">التقدم</th>
+                  <th class="p-3">الدرجة</th>
+                  <th class="p-3">المخالفات وآخر حدث</th>
+                  <th class="p-3 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="qadm-cands-tbody" class="divide-y" style="border-color: rgba(255,255,255,0.08);"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Questions Tab -->
+      <div id="qtab-questions" class="qtab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <input id="inp-qsearch" type="text" placeholder="بحث في الأسئلة..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+          <div class="flex items-center gap-2">
+            <label class="h-9 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer" style="border-color: var(--border-gold); color: var(--accent-bright);">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> استيراد CSV
+              <input id="inp-import-csv" type="file" accept=".csv" class="hidden" />
+            </label>
+            <button id="btn-new-quiz-q" type="button" class="h-9 px-3.5 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">+ إضافة سؤال</button>
+          </div>
+        </div>
+
+        <div id="qeditor-card" class="hidden stage-glass rounded-2xl p-4 border space-y-3" style="border-color: var(--accent);">
+          <div class="flex items-center justify-between">
+            <span id="qeditor-title" class="text-xs font-extrabold" style="color: var(--accent-bright);">تعديل السؤال</span>
+            <button id="btn-qeditor-cancel" type="button" class="text-xs cursor-pointer" style="color: var(--text-muted);">إلغاء</button>
+          </div>
+          <textarea id="inp-qe-text" rows="2" placeholder="نص السؤال..." class="w-full px-3 py-2 rounded-lg border text-xs font-bold bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);"></textarea>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="inp-qe-opt0" type="text" placeholder="الخيار 1" class="px-3 py-1.5 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <input id="inp-qe-opt1" type="text" placeholder="الخيار 2" class="px-3 py-1.5 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <input id="inp-qe-opt2" type="text" placeholder="الخيار 3" class="px-3 py-1.5 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            <input id="inp-qe-opt3" type="text" placeholder="الخيار 4" class="px-3 py-1.5 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] mb-0.5" style="color: var(--text-muted);">الإجابة الصحيحة</label>
+              <select id="sel-qe-correct" class="w-full px-2 py-1.5 rounded-lg border text-xs font-bold outline-none" style="border-color: var(--border-gold); background: var(--panel-bg); color: var(--text-primary);">
+                <option value="0">الخيار 1</option>
+                <option value="1">الخيار 2</option>
+                <option value="2">الخيار 3</option>
+                <option value="3">الخيار 4</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] mb-0.5" style="color: var(--text-muted);">الوقت (بالثواني)</label>
+              <input id="inp-qe-time" type="number" min="5" max="600" value="60" class="w-full px-2 py-1.5 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+          </div>
+          <button id="btn-qe-save" type="button" class="w-full py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">حفظ السؤال</button>
+        </div>
+
+        <div id="qadm-questions-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div id="qtab-settings" class="qtab-panel hidden space-y-4">
+        <div class="stage-glass rounded-2xl p-5 border space-y-3 max-w-xl">
+          <div>
+            <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">عنوان الاختبار</label>
+            <input id="inp-qset-title" type="text" class="w-full px-3 py-2 rounded-lg border text-xs font-bold bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">درجة السؤال الصحيح</label>
+              <input id="inp-qset-pts" type="number" min="1" max="100" value="1" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">الوقت الافتراضي للسؤال (ثانية)</label>
+              <input id="inp-qset-time" type="number" min="10" max="600" value="60" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+          </div>
+          <label class="flex items-center justify-between text-xs cursor-pointer pt-1">
+            <span>الاختبار مفتوح للمتسابقين</span>
+            <input id="chk-qset-open" type="checkbox" checked class="accent-amber-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs cursor-pointer">
+            <span>إظهار الوقت التنازلي لكل سؤال</span>
+            <input id="chk-qset-showtimer" type="checkbox" checked class="accent-amber-500 w-4 h-4" />
+          </label>
+          <div class="pt-2 border-t space-y-2.5" style="border-color: rgba(255,255,255,0.1);">
+            <div class="text-xs font-extrabold text-rose-300">🛡️ إعدادات الحماية ومنع الغش (Proctor Shield)</div>
+            <div class="grid grid-cols-2 gap-3 items-center">
+              <label class="text-[11px]" style="color: var(--text-muted);">حد المخالفات للإيقاف التلقائي (0 = بدون)</label>
+              <input id="inp-qset-maxviol" type="number" min="0" max="20" value="3" class="w-full px-3 py-1.5 rounded-lg border text-xs font-black num-ltr bg-transparent outline-none" style="border-color: rgba(244,63,94,0.5); color: #fda4af;" />
+            </div>
+            <label class="flex items-center justify-between text-xs cursor-pointer">
+              <span>إظهار تنبيهات الغش مباشرة على لوحة النتائج</span>
+              <input id="chk-qset-showcheats-lb" type="checkbox" checked class="accent-rose-500 w-4 h-4" />
+            </label>
+            <label class="flex items-center justify-between text-xs cursor-pointer">
+              <span>خلط ترتيب الأسئلة تلقائيًا لكل متسابق</span>
+              <input id="chk-qset-shuffle" type="checkbox" checked class="accent-amber-500 w-4 h-4" />
+            </label>
+          </div>
+          <button id="btn-qset-save" type="button" class="w-full py-2.5 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">حفظ الإعدادات ومزامنتها</button>
+          <button id="btn-qset-reset-70" type="button" class="w-full py-2 rounded-lg border text-xs font-bold cursor-pointer" style="border-color: rgba(239,68,68,0.45); color: #fca5a5;">استعادة أسئلة ملف CSV الـ 70</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCKED FULLSCREEN CANDIDATE QUIZ KIOSK -->
+  <div id="quiz-candidate-view" class="hidden fixed inset-0 z-[50] flex flex-col overflow-hidden" style="background: radial-gradient(circle at 50% 25%, rgba(212,175,106,0.10) 0%, #140e08 65%, #090603 100%);">
+    <div class="px-5 py-3.5 border-b flex items-center justify-between gap-3 shrink-0" style="border-color: var(--border-gold); background: rgba(18,13,9,0.94);">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="qk-cand-badge" class="px-3 py-1 rounded-full border text-xs font-black num-ltr shrink-0" style="border-color: var(--accent); color: var(--accent-bright);">#101</span>
+        <span id="qk-cand-name" class="text-sm font-bold truncate"></span>
+      </div>
+      <div id="qk-timer-pill" class="px-4 py-1 rounded-full border font-cairo font-black text-lg num-ltr" style="border-color: var(--border-gold-strong); color: var(--accent-bright);">01:00</div>
+      <div id="qk-progress-lbl" class="text-xs font-black num-ltr shrink-0" style="color: var(--accent);">1 / 70</div>
+    </div>
+    <div class="w-full h-1.5" style="background: rgba(255,255,255,0.08);">
+      <div id="qk-progress-bar" class="h-full transition-all duration-300" style="width: 0%; background: var(--accent);"></div>
+    </div>
+
+    <main class="flex-1 overflow-y-auto scroll-thin flex flex-col items-center justify-center p-5 md:p-10 max-w-4xl w-full mx-auto gap-6">
+      <h2 id="qk-qtext" class="font-amiri text-2xl md:text-4xl font-bold text-center leading-relaxed"></h2>
+      <div id="qk-options" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full"></div>
+      <button id="btn-qk-next" type="button" disabled class="px-10 py-3.5 rounded-2xl text-sm md:text-base font-extrabold cursor-pointer transition disabled:opacity-35" style="background: var(--accent); color: #16100a;">
+        تأكيد والانتقال للسؤال التالي
+      </button>
+    </main>
+
+    <!-- Violation Lock Curtain -->
+    <div id="qk-violation-curtain" class="hidden absolute inset-0 z-[60] flex flex-col items-center justify-center p-6 text-center gap-4 backdrop-blur-xl" style="background: rgba(80, 10, 10, 0.97);">
+      <i data-lucide="shield-alert" class="w-16 h-16 text-amber-300"></i>
+      <h3 class="font-cairo font-black text-2xl md:text-3xl text-white">🚨 تحذير مخالفة أمنية!</h3>
+      <div id="qk-violation-reason" class="px-5 py-2 rounded-xl border border-amber-300/60 bg-black/35 text-amber-200 font-bold text-sm md:text-base"></div>
+      <div id="qk-violation-strikes" class="text-xs md:text-sm font-black text-rose-200 num-ltr"></div>
+      <p class="text-xs text-rose-100/85 max-w-md">تم إرسال هذا التنبيه فورًا إلى شاشة المشرف مع الوقت والسبب. تكرار المخالفة يؤدي إلى إيقاف الاختبار تلقائيًا.</p>
+      <button id="btn-qk-resume-fs" type="button" class="px-8 py-3 rounded-xl bg-amber-400 text-black font-extrabold text-sm cursor-pointer">العودة إلى ملء الشاشة ومتابعة الاختبار</button>
+    </div>
+
+    <!-- Completed / Disqualified Curtain -->
+    <div id="qk-done-curtain" class="hidden absolute inset-0 z-[58] flex flex-col items-center justify-center p-6 text-center gap-5" style="background: radial-gradient(circle at 50% 40%, rgba(16,185,129,0.22) 0%, #0d1612 65%, #070b09 100%);">
+      <div class="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-2xl">
+        <i data-lucide="check" class="w-12 h-12" stroke-width="3"></i>
+      </div>
+      <h2 id="qk-done-title" class="font-ruqaa text-5xl md:text-6xl text-emerald-200">تم إنهاء الاختبار بنجاح!</h2>
+      <p id="qk-done-sub" class="text-base md:text-xl font-bold text-emerald-100/90"></p>
+      <div id="qk-done-score" class="px-8 py-4 rounded-2xl border-2 border-emerald-400/60 bg-emerald-950/60 font-cairo font-black text-4xl md:text-5xl num-ltr text-white"></div>
+      <button id="btn-qk-exit-done" type="button" class="mt-2 px-8 py-3 rounded-xl font-extrabold text-sm cursor-pointer" style="background: var(--accent); color: #16100a;">العودة إلى الرئيسية</button>
+    </div>
+  </div>
+
+  <!-- LIVE STAGE QUIZ SCOREBOARD (?mode=leaderboard) -->
+  <div id="quiz-leaderboard-view" class="hidden fixed inset-0 z-[30] flex flex-col overflow-hidden p-6 md:p-10" style="background: radial-gradient(circle at 50% 25%, rgba(212,175,106,0.14) 0%, #16100a 58%, #090603 100%);">
+    <header class="flex items-center justify-between gap-4 mb-5 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl border flex items-center justify-center" style="border-color: var(--accent); background: rgba(212,175,106,0.15);">
+          <i data-lucide="trophy" class="w-6 h-6" style="color: var(--accent);"></i>
+        </div>
+        <div>
+          <h1 id="lb-title" class="font-ruqaa text-4xl md:text-5xl gold-gradient-text leading-tight">لوحة النتائج المباشرة</h1>
+          <p class="text-xs md:text-sm font-bold" style="color: var(--text-muted);">تحديث تلقائي مباشر • العربي ٢٠٢٦</p>
+        </div>
+      </div>
+      <button id="btn-lb-back" type="button" class="h-9 px-3.5 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--text-primary);">إغلاق</button>
+    </header>
+    <div id="lb-cheat-banner" class="hidden max-w-5xl w-full mx-auto mb-4 p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/85 text-rose-100 flex items-center justify-center gap-2.5 shadow-2xl animate-pulse">
+      <i data-lucide="shield-alert" class="w-5 h-5 text-amber-300 shrink-0"></i>
+      <span id="lb-cheat-banner-txt" class="text-sm md:text-base font-extrabold"></span>
+    </div>
+    <div id="lb-list" class="flex-1 overflow-y-auto scroll-thin space-y-3 max-w-5xl w-full mx-auto"></div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCAfa0ng8NeJuDYEhpFIXahgRVWcSaLj-o",
+      authDomain: "screen-670c2.firebaseapp.com",
+      projectId: "screen-670c2",
+      storageBucket: "screen-670c2.firebasestorage.app",
+      messagingSenderId: "1057329253716",
+      appId: "1:1057329253716:web:b61409cbdb355accda8cc1",
+      measurementId: "G-WJJ39LYJ99"
+    };
+
+    const DEFAULT_QUIZ_70 = [{"id":"q_1","text":"1. قصيدة «غيرُ مُجدٍ في مِلّتي واعتقادي» لأبي العلاء المعري، في أيّ آثاره نجدها؟","options":["اللزوميات","سِقط الزند","الفصول والغايات","رسالة الغفران"],"correct":1,"timeSec":60},{"id":"q_2","text":"2. من الشاعر الذي اشتهر بلقب «عروة الصعاليك»؟","options":["تأبط شرًّا","الشنفرى","عروة بن الورد","السليك بن السلكة"],"correct":2,"timeSec":60},{"id":"q_3","text":"3. إلى مَن تُنسب «لامية العرب»؟","options":["عروة بن الورد","الشنفرى","تأبط شرًّا","السليك بن السلكة"],"correct":1,"timeSec":60},{"id":"q_4","text":"4. ما السمة الأدبية الأبرز في لامية العرب المنسوبة إلى الشنفرى؟","options":["وصف حياة الملوك ومجالس الخلفاء","تصوير حياة الصعلكة والاعتزاز بالنفس والصبر على قسوة الحياة","وصف الحضارة الفارسية ومظاهر الترف","الدعوة إلى إنشاء الدولة الإسلامية"],"correct":1,"timeSec":60},{"id":"q_5","text":"5. أيّ مجموعة تضم أصحاب المعلقات السبع وفق القائمة المشهورة المنسوبة إلى حماد الراوية؟","options":["امرؤ القيس، زهير، طرفة، النابغة، الأعشى، لبيد، عمرو بن كلثوم","امرؤ القيس، طرفة، زهير، عنترة، لبيد، الأعشى، النابغة","امرؤ القيس، طرفة، زهير، لبيد، عمرو بن كلثوم، عنترة، الحارث بن حلزة","امرؤ القيس، زهير، النابغة، الأعشى، عنترة، الحارث بن حلزة، علقمة الفحل"],"correct":2,"timeSec":60},{"id":"q_6","text":"6. أيّ الأزواج الآتية صحيح في شعر الغزل العذري؟","options":["قيس بن ذريح وعفراء","جميل وعزة","قيس بن ذريح ولبنى","عروة بن حزام وبثينة"],"correct":2,"timeSec":60},{"id":"q_7","text":"7. مَن قائل البيت: «شمسُ العداوةِ حتى يُستقادَ لهمُ ... وأعظمُ الناسِ أحلامًا إذا قدروا»؟","options":["الأخطل","جرير","الفرزدق","أبو تمام"],"correct":0,"timeSec":60},{"id":"q_8","text":"8. مَن الشاعر الذي قال في وصف شعب بَوّان: «ولكنَّ الفتى العربيَّ فيها ... غريبُ الوجهِ واليدِ واللسانِ»؟","options":["البحتري","المتنبي","الصنوبري","أبو تمام"],"correct":1,"timeSec":60},{"id":"q_9","text":"9. مَن ممدوح المتنبي في قصيدته التي ورد فيها وصف شعب بَوّان؟","options":["سيف الدولة الحمداني","عضد الدولة البويهي","الخليفة المتوكل","كافور الإخشيدي"],"correct":1,"timeSec":60},{"id":"q_10","text":"10. أيّ مظاهر التجديد يمثّله قول أبي نواس: «عاجَ الشقيُّ على رسمٍ يسائلُهُ ... وعجتُ أسألُ عن خمّارةِ البلدِ»؟","options":["السخرية من المقدمة الطللية وإحلال ذكر الخمر محلها","إحياء المقدمة الطللية بألفاظ جديدة","استحداث وزن شعري جديد","الانتقال إلى نظام الموشحات"],"correct":0,"timeSec":60},{"id":"q_11","text":"11. ما الوزن الذي غلب على طرديات أبي نواس؟","options":["الرجز","الطويل","الكامل","البسيط"],"correct":0,"timeSec":60},{"id":"q_12","text":"12. مَن صاحب كتاب «طبقات فحول الشعراء»؟","options":["ابن قتيبة","أبو الفرج الأصفهاني","ابن سلام الجمحي","المرزباني"],"correct":2,"timeSec":60},{"id":"q_13","text":"13. مَن صاحب كتاب «يتيمة الدهر»؟","options":["الجاحظ","أبو منصور الثعالبي","المبرد","ابن عبد ربه"],"correct":1,"timeSec":60},{"id":"q_14","text":"14. مَن صاحب كتاب «الكامل في اللغة والأدب»؟","options":["ابن قتيبة","الجاحظ","المبرد","أبو عبيدة معمر بن المثنى"],"correct":2,"timeSec":60},{"id":"q_15","text":"15. في قول الشاعر: «النشرُ مسكٌ والوجوهُ دنانيرُ ... وأطرافُ الأكفِّ عنمُ»، ما نوع التشبيه؟","options":["تشبيه بليغ","تشبيه مجمل مرسل","تشبيه مفصل مؤكد","تشبيه تمثيلي"],"correct":0,"timeSec":60},{"id":"q_16","text":"16. في قول المتنبي: «له أيادٍ إليَّ سابقةٌ ... أعدُّ منها ولا أعدِّدُها»، ما العلاقة المجازية في كلمة «أيادٍ» بمعنى النعم؟","options":["السببية","المسببية","الآلية","المحلية"],"correct":0,"timeSec":60},{"id":"q_17","text":"17. ما المصطلح العروضي الذي يطلق على حركة الحرف الذي يسبق الروي المقيد مباشرة؟","options":["التوجيه","المجرى","النفاذ","الحذو"],"correct":0,"timeSec":60},{"id":"q_18","text":"18. ماذا يُقصد بمصطلح «المجرى» في علم القافية؟","options":["حركة حرف الروي المطلق","حركة هاء الوصل","حركة الحرف الذي يسبق ألف التأسيس","حركة ما قبل الروي المقيد"],"correct":0,"timeSec":60},{"id":"q_19","text":"19. إذا توالت بين ساكني القافية أربع حركات متتالية، فما اسم القافية؟","options":["المتكاوس","المتراكب","المتدارك","المتواتر"],"correct":0,"timeSec":60},{"id":"q_20","text":"20. أيّ الآيات الآتية يتضمن استفهامها توبيخًا لقوم إبراهيم على عبادة الأصنام؟","options":["أَفَأَصْفَاكُمْ رَبُّكُمْ بِالْبَنِينَ","أَلَيْسَ اللَّهُ بِكَافٍ عَبْدَهُ","أَتَعْبُدُونَ مَا تَنْحِتُونَ","فَهَلْ لَنَا مِنْ شُفَعَاءَ"],"correct":2,"timeSec":60},{"id":"q_21","text":"21. مَن مؤلف كتاب «المطوّل» في علم البلاغة؟","options":["عبد القاهر الجرجاني","السكاكي","سعد الدين التفتازاني","ابن خلدون"],"correct":2,"timeSec":60},{"id":"q_22","text":"22. في أيّ بيئة أدبية نشأ فن الموشحات؟","options":["بغداد في العصر العباسي","الأندلس في أواخر القرن الثالث الهجري","مصر في القرن الرابع الهجري","الشام في العصر الأموي"],"correct":1,"timeSec":60},{"id":"q_23","text":"23. إلى مَن يُنسب ابتكار فن الموشحات؟","options":["ابن سناء الملك","مقدّم بن معافى القَبْري","بشار بن برد","الوليد بن يزيد"],"correct":1,"timeSec":60},{"id":"q_24","text":"24. ما الفن البديعي الذي يقوم على تشابه اللفظين في النطق مع اختلافهما في المعنى؟","options":["الطباق","الجناس","المقابلة","السجع"],"correct":1,"timeSec":60},{"id":"q_25","text":"25. ما المقصود بالطباق في علم البديع؟","options":["توافق أواخر الجمل في الحروف","الجمع بين لفظين متضادين في المعنى","تشابه لفظين واختلاف معناهما","ذكر معنى ثم تأكيده بمرادف"],"correct":1,"timeSec":60},{"id":"q_26","text":"26. ما المقصود بالتورية؟","options":["استعمال اللفظ في معناه الحقيقي فقط","استعمال لفظ له معنيان: قريب ظاهر وبعيد خفي، والمراد هو البعيد","الجمع بين لفظين متضادين","توافق الفواصل في الحروف"],"correct":1,"timeSec":60},{"id":"q_27","text":"27. ما اسم الحرف الذي تُبنى عليه القصيدة في القافية؟","options":["الوصل","التأسيس","الروي","الردف"],"correct":2,"timeSec":60},{"id":"q_28","text":"28. ما اسم حركة الروي إذا كان الروي متحركًا؟","options":["التوجيه","المجرى","الحذو","الرسّ"],"correct":1,"timeSec":60},{"id":"q_29","text":"29. ما عدد حروف التقطيع العشرة التي تُستعمل في الكتابة العروضية؟","options":["ثمانية","تسعة","عشرة","اثنا عشر"],"correct":2,"timeSec":60},{"id":"q_30","text":"30. أيّ العبارات الآتية تجمع حروف الزيادة العشرة؟","options":["سألتمونيها","قطب جد","لمعت سيوفنا","صهٍ ههٍ"],"correct":0,"timeSec":60},{"id":"q_31","text":"31. مَن الأديب المصري الذي اشتهر بمجموعته القصصية «أرخص ليالي»؟","options":["نجيب محفوظ","يوسف إدريس","يحيى حقي","إحسان عبد القدوس"],"correct":1,"timeSec":60},{"id":"q_32","text":"32. مَن مؤلفة كتاب «قضايا الشعر المعاصر»؟","options":["بدر شاكر السياب","نازك الملائكة","عبد الوهاب البياتي","صلاح عبد الصبور"],"correct":1,"timeSec":60},{"id":"q_33","text":"33. مَن صاحب كتاب «الغربال»؟","options":["ميخائيل نعيمة","جبران خليل جبران","إيليا أبو ماضي","أمين الريحاني"],"correct":0,"timeSec":60},{"id":"q_34","text":"34. أيّ الروايات الآتية من أشهر أعمال عبد الرحمن منيف؟","options":["مدن الملح","المتشائل","التبر","ذاكرة الجسد"],"correct":0,"timeSec":60},{"id":"q_35","text":"35. مَن الشاعر المرتبط بمرثية الأندلس التي مطلعها «لكل شيء إذا ما تم نقصان»؟","options":["ابن زيدون","أبو البقاء الرندي","ابن خفاجة","ابن عمار الأندلسي"],"correct":1,"timeSec":60},{"id":"q_36","text":"36. مَن الشاعر الأندلسي صاحب الموشح «جادك الغيث إذا الغيث همى»؟","options":["ابن زيدون","لسان الدين بن الخطيب","ابن خفاجة","ابن شهيد"],"correct":1,"timeSec":60},{"id":"q_37","text":"37. أيّ كاتب وصحفي فلسطيني اغتيل في بيروت سنة 1972؟","options":["إميل حبيبي","جبرا إبراهيم جبرا","غسان كنفاني","محمود درويش"],"correct":2,"timeSec":60},{"id":"q_38","text":"38. مَن مؤلفة ثلاثية «غرناطة»؟","options":["سحر خليفة","ليلى الأطرش","رضوى عاشور","فدوى طوقان"],"correct":2,"timeSec":60},{"id":"q_39","text":"39. مَن الأديب المصري الذي ألّف رواية «الشاعر الثائر» عن شخصية محمد إقبال؟","options":["يوسف السباعي","نجيب الكيلاني","إحسان عبد القدوس","طه حسين"],"correct":1,"timeSec":60},{"id":"q_40","text":"40. مَن مؤلف كتاب «وحي الرسالة»؟","options":["مصطفى صادق الرافعي","أحمد حسن الزيات","عباس محمود العقاد","طه حسين"],"correct":1,"timeSec":60},{"id":"q_41","text":"41. ما الاسم الحقيقي للأديبة المعروفة بلقب «بنت الشاطئ»؟","options":["عائشة عبد الرحمن","مي زيادة","زينب فواز","نوال السعداوي"],"correct":0,"timeSec":60},{"id":"q_42","text":"42. مَن الشاعرة المصرية التي ألّفت عنها مي زيادة كتابًا بعنوان «شاعرة الطليعة»؟","options":["وردة اليازجي","عائشة التيمورية","ملك حفني ناصف","نوال السعداوي"],"correct":1,"timeSec":60},{"id":"q_43","text":"43. مَن الشاعر المصري صاحب قصيدة «التأشيرة»؟","options":["أحمد فؤاد نجم","هشام الجخ","تميم البرغوثي","عبد الرحمن الأبنودي"],"correct":1,"timeSec":60},{"id":"q_44","text":"44. مَن الشاعر العباسي الذي يُعدّ من أبرز رواد التجديد الشعري، واشتهر بالصور البلاغية والمعاني المبتكرة؟","options":["لبيد بن ربيعة","جرير","أبو تمام","النابغة الذبياني"],"correct":2,"timeSec":60},{"id":"q_45","text":"45. أيّ الكتب الآتية من تصنيف أبي العباس المبرد؟","options":["الخصائص","المقتضب","تسهيل الفوائد","معاني القرآن"],"correct":1,"timeSec":60},{"id":"q_46","text":"46. مَن صاحب كتاب «الإنصاف في مسائل الخلاف بين النحويين: البصريين والكوفيين»؟","options":["ابن هشام الأنصاري","أبو البركات الأنباري","ابن جني","الزجاجي"],"correct":1,"timeSec":60},{"id":"q_47","text":"47. ما مذهب الكوفيين في خبر «إنّ» وأخواتها؟","options":["الخبر مرفوع بإنّ نفسها","الخبر باقٍ على رفعه الذي كان له قبل دخول إنّ","الخبر مجرور بحرف مقدّر","الخبر منصوب بإنّ"],"correct":1,"timeSec":60},{"id":"q_48","text":"48. ما أصل كلمة «مُدَّكِر» في قوله تعالى: «فهل من مُدَّكِر»؟","options":["من «دكر» على وزن مُفتعِل","من «ذكر» على وزن مُفتعِل، وأصلها مُذْتَكِر، ثم أُبدلت التاء دالًا وأُدغمت الذال في الدال","من «ذكر» على وزن مُتفعِّل","من «ذاكر» على وزن مُفاعِل"],"correct":1,"timeSec":60},{"id":"q_49","text":"49. ما النسب الصحيح إلى كلمة «فتى»؟","options":["فَتِيّ","فَتَوِيّ","فَتَيَوِيّ","فَتائِيّ"],"correct":1,"timeSec":60},{"id":"q_50","text":"50. ما مذهب البصريين في أصل الاشتقاق؟","options":["الفعل أصل المصدر والمشتقات","المصدر والفعل أصلان مستقلان","اسم الفاعل أصل المشتقات","المصدر أصل الفعل وسائر المشتقات"],"correct":3,"timeSec":60},{"id":"q_51","text":"51. مَن العالم الأندلسي الذي ألّف «الرد على النحاة» ودعا إلى إلغاء نظرية العامل؟","options":["ابن مالك","ابن خروف","أبو حيان الأندلسي","ابن مضاء القرطبي"],"correct":3,"timeSec":60},{"id":"q_52","text":"52. أيّ الكتب الآتية من تصنيف ابن هشام الأنصاري؟","options":["مغني اللبيب","الكافية","اللمع","الإيضاح العضدي"],"correct":0,"timeSec":60},{"id":"q_53","text":"53. أيّ مدرسة نحوية اشتهرت بالجمع بين مذهبي البصرة والكوفة والانتخاب منهما؟","options":["المدرسة البغدادية","المدرسة الأندلسية","المدرسة المصرية","المدرسة الكوفية"],"correct":0,"timeSec":60},{"id":"q_54","text":"54. مَن مؤلف متن «الشافية» في علم الصرف؟","options":["ابن هشام","الزمخشري","ابن الحاجب","ابن مالك"],"correct":2,"timeSec":60},{"id":"q_55","text":"55. مَن تلميذ سيبويه الذي روى عنه «الكتاب» وكثيرًا ما خالفه في المسائل؟","options":["المبرد","ثعلب","الأخفش الأوسط","الفراء"],"correct":2,"timeSec":60},{"id":"q_56","text":"56. ما الاسم الحقيقي لسيبويه صاحب كتاب «الكتاب»؟","options":["عمرو بن عثمان بن قنبر","عثمان بن عمرو بن قنبر","عمرو بن قنبر بن عثمان","محمد بن عثمان بن قنبر"],"correct":0,"timeSec":60},{"id":"q_57","text":"57. مَن النحوي الذي لقّبه سيبويه بـ«قُطْرُب»؟","options":["بكر بن محمد","صالح بن إسحاق","محمد بن المستنير","سعيد بن مسعدة"],"correct":2,"timeSec":60},{"id":"q_58","text":"58. في قوله تعالى: «وكان في المدينة تسعة رهط»، ما نوع كلمة «رهط»؟","options":["جمع تكسير","اسم جمع لا واحد له من لفظه","اسم جنس جمعي","مفرد جاء على لغة خاصة"],"correct":1,"timeSec":60},{"id":"q_59","text":"59. أيّ العبارات الآتية تعبّر عن تعريف ابن جني للغة؟","options":["أصوات يعبّر بها كل قوم عن أغراضهم","نظام من العلامات المكتوبة فقط","وسيلة للتواصل لا ترتبط بالجماعة","مجموعة من القواعد النحوية وحدها"],"correct":0,"timeSec":60},{"id":"q_60","text":"60. أيّ مفهوم عند فرديناند دي سوسير يدل على النظام اللغوي الاجتماعي المشترك؟","options":["Langage","Langue","Parole","Performance"],"correct":1,"timeSec":60},{"id":"q_61","text":"61. مَن نشر كتاب «محاضرات في اللسانيات العامة» بعد وفاة فرديناند دي سوسير؟","options":["أنطوان مييه وبلومفيلد","شارل بالي وألبير سيشهاي","نعوم تشومسكي ورومان ياكوبسون","ليونارد بلومفيلد وإدوارد سابير"],"correct":1,"timeSec":60},{"id":"q_62","text":"62. أيّ ترتيب زمني صحيح في تاريخ علم اللغة؟","options":["كتاب بوب، خطاب وليام جونز، محاضرات سوسير، كتاب تشومسكي","خطاب وليام جونز، محاضرات سوسير، كتاب بوب، كتاب تشومسكي","خطاب وليام جونز، كتاب بوب، محاضرات سوسير، كتاب تشومسكي","خطاب وليام جونز، كتاب بوب، كتاب تشومسكي، محاضرات سوسير"],"correct":2,"timeSec":60},{"id":"q_63","text":"63. أيّ الكتب الآتية ليس من المصادر الخمسة الرئيسة التي اعتمد عليها ابن منظور في «لسان العرب»؟","options":["المحكم لابن سيده","النهاية لابن الأثير","جمهرة اللغة لابن دريد","حواشي ابن بري على الصحاح"],"correct":2,"timeSec":60},{"id":"q_64","text":"64. ما ترتيب ورود الكلمات «قمر، نجم، كتب، بدر» في معجم «الصحاح»؟","options":["بدر، قمر، كتب، نجم","كتب، قمر، بدر، نجم","نجم، كتب، بدر، قمر","كتب، بدر، قمر، نجم"],"correct":3,"timeSec":60},{"id":"q_65","text":"65. ماذا تعني الرموز (د، ة، ع) في «القاموس المحيط» على الترتيب؟","options":["دخيل، قرية، عامي","بلد، مؤنث، جمع","بلد، قرية، موضع","دخيل، مؤنث، عربي"],"correct":2,"timeSec":60},{"id":"q_66","text":"66. مَن مؤلف كتاب «نقد الشعر»؟","options":["ابن سلام الجمحي","الجاحظ","قدامة بن جعفر","عبد القاهر الجرجاني"],"correct":2,"timeSec":60},{"id":"q_67","text":"67. أيّ كتاب من الكتب الآتية ألّفه ابن عبد ربه الأندلسي؟","options":["الإمتاع والمؤانسة","الأغاني","الكامل","العقد الفريد"],"correct":3,"timeSec":60},{"id":"q_68","text":"68. مَن الكاتب العباسي الذي ألّف كتابَي «الأدب الصغير» و«الأدب الكبير»؟","options":["الجاحظ","ابن المقفع","أبو حيان التوحيدي","عبد الحميد الكاتب"],"correct":1,"timeSec":60},{"id":"q_69","text":"69. مَن بطل مقامات بديع الزمان الهمذاني؟","options":["الحارث بن همام","أبو زيد السروجي","أبو الفتح الإسكندري","عيسى بن هشام"],"correct":2,"timeSec":60},{"id":"q_70","text":"70. ما الاقتران الصحيح بين بطل المقامات وراويها عند الحريري؟","options":["عيسى بن هشام وأبو الفتح الإسكندري","أبو زيد السروجي والحارث بن همام","أبو الفتح الإسكندري والحارث بن همام","أبو زيد السروجي وعيسى بن هشام"],"correct":1,"timeSec":60}];
+    const QUIZ_STORAGE_KEY = 'alarabi_quiz_arena_v1';
+    const urlParams = new URLSearchParams(window.location.search);
+    const viewMode = urlParams.get('mode') || 'portal';
+
+    let fbDb = null, fbAuth = null, fbUser = null;
+    let quizConfig = loadLocalQuizConfig();
+    let quizCandidates = {};
+    let activeCandidate = null;
+    let qkOrder = [], qkIndex = 0, qkSelectedOpt = null, qkScore = 0;
+    let qkTimerInt = null, qkSecLeft = 60, qkLocked = false, qkEditingIdx = null;
+    let lastViolationTs = 0, lbAlertTimer = null;
+    let initialDpr = window.devicePixelRatio || 1;
+    let initialScreenW = window.screen.width || window.innerWidth;
+    let initialScreenH = window.screen.height || window.innerHeight;
+    let audioCtx = null;
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function toast(msg) {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md';
+      el.style.background = 'var(--bg-surface-strong)';
+      el.style.borderColor = 'var(--accent)';
+      el.style.color = 'var(--accent-bright)';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+
+    function playTone(freq, dur = 0.2, type = 'triangle', gainVal = 0.14) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(gainVal, audioCtx.currentTime + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur + 0.02);
+      } catch (e) {}
+    }
+    function sfxWarn() { playTone(660, 0.25); setTimeout(() => playTone(880, 0.35), 160); }
+    function sfxNo() { playTone(220, 0.25, 'sawtooth', 0.1); setTimeout(() => playTone(165, 0.35, 'sawtooth', 0.1), 120); }
+
+    function loadLocalQuizConfig() {
+      try {
+        const raw = localStorage.getItem(QUIZ_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return {
+        title: 'الجولة الثانية: جولة الاختيار من متعدد',
+        pointsPerQ: 1,
+        defaultTimeSec: 60,
+        isOpen: true,
+        showTimer: true,
+        maxViolations: 3,
+        showCheatsOnLeaderboard: true,
+        shuffleQuestions: true,
+        questions: JSON.parse(JSON.stringify(DEFAULT_QUIZ_70))
+      };
+    }
+
+    function saveQuizConfig(pushFb = true) {
+      try { localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(quizConfig)); } catch (e) {}
+      if (pushFb && fbDb && fbUser) {
+        fbDb.collection('stage_control').doc('quiz_config').set(Object.assign({}, quizConfig, { _updatedAt: Date.now() })).catch(() => {});
+      }
+    }
+
+    function loadCandidateLocal() {
+      try {
+        const raw = localStorage.getItem('alarabi_quiz_cands_v1');
+        if (raw) quizCandidates = JSON.parse(raw) || {};
+      } catch (e) {}
+      if (Object.keys(quizCandidates).length === 0) {
+        ['101', '102', '103'].forEach((n, i) => {
+          quizCandidates[n] = { num: n, name: 'متسابق ' + (i + 1), status: 'waiting', currentQ: 0, totalQ: quizConfig.questions.length, score: 0, violations: 0, removed: false };
+        });
+        saveCandidateLocal();
+      }
+    }
+    function saveCandidateLocal() {
+      try { localStorage.setItem('alarabi_quiz_cands_v1', JSON.stringify(quizCandidates)); } catch (e) {}
+    }
+    function writeCandidateDoc(cand) {
+      if (!cand || !cand.num) return;
+      quizCandidates[cand.num] = cand;
+      saveCandidateLocal();
+      if (fbDb) fbDb.collection('quiz_attempts').doc(String(cand.num)).set(cand, { merge: true }).catch(() => {});
+    }
+
+    function setFbStatus(ok, txt) {
+      const d = document.getElementById('fb-dot'), t = document.getElementById('fb-text');
+      if (t) t.textContent = txt;
+      if (d) d.className = 'w-1.5 h-1.5 rounded-full ' + (ok ? 'bg-emerald-400' : 'bg-rose-400');
+    }
+
+    function initFirebase() {
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        fbDb = firebase.firestore();
+        fbAuth = firebase.auth();
+        fbAuth.onAuthStateChanged((user) => {
+          fbUser = user || null;
+          const already = document.getElementById('quiz-admin-already-in');
+          const form = document.getElementById('quiz-admin-login-form');
+          if (fbUser) {
+            already.classList.remove('hidden');
+            form.classList.add('hidden');
+            document.getElementById('quiz-admin-email-lbl').textContent = 'متصل بحساب المشرف: ' + (fbUser.email || '');
+          } else {
+            already.classList.add('hidden');
+            form.classList.remove('hidden');
+          }
+        });
+
+        fbDb.collection('stage_control').doc('quiz_config').onSnapshot((snap) => {
+          setFbStatus(true, 'Firebase Live • متصل');
+          if (snap.exists) {
+            const data = snap.data();
+            if (data && Array.isArray(data.questions) && data.questions.length > 0) {
+              quizConfig = data;
+              try { localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(quizConfig)); } catch (e) {}
+              renderQuizAdmin();
+              renderLeaderboard();
+            }
+          } else if (fbUser) {
+            saveQuizConfig(true);
+          }
+        }, () => setFbStatus(false, 'وضع محلي (تحقق من قواعد Firestore)'));
+
+        fbDb.collection('quiz_attempts').onSnapshot((snap) => {
+          snap.forEach((doc) => {
+            const d = doc.data();
+            if (d && d.num) {
+              const key = String(d.num);
+              const prevV = quizCandidates[key] ? (quizCandidates[key].violations || 0) : 0;
+              const newV = d.violations || 0;
+              quizCandidates[key] = d;
+              if (newV > prevV && d.lastViolation) {
+                showLiveCheatAlert(d.name || ('متسابق #' + key), key, d.lastViolation, newV);
+              }
+            }
+          });
+          saveCandidateLocal();
+          renderQuizAdmin();
+          renderLeaderboard();
+          if (qkLocked && activeCandidate && quizCandidates[activeCandidate.num] && quizCandidates[activeCandidate.num].removed) {
+            forceExitQuizKiosk('تم إخراجك من الاختبار بواسطة المشرف.');
+          }
+        }, () => {});
+      } catch (e) {
+        setFbStatus(false, 'Offline (Local Mode)');
+      }
+    }
+
+    function showOnly(id) {
+      ['quiz-portal', 'quiz-admin-view', 'quiz-candidate-view', 'quiz-leaderboard-view'].forEach(x => {
+        document.getElementById(x).classList.toggle('hidden', x !== id);
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderQuizAdmin() {
+      const qList = quizConfig.questions || [];
+      document.getElementById('qadm-summary-lbl').textContent = `${qList.length} سؤالًا • ${quizConfig.isOpen ? 'مفتوح' : 'مغلق'}`;
+      document.getElementById('qtab-qcount').textContent = String(qList.length);
+
+      const tb = document.getElementById('qadm-cands-tbody');
+      const arr = Object.values(quizCandidates).sort((a, b) => (b.score || 0) - (a.score || 0));
+      tb.innerHTML = arr.map((c) => {
+        let stBadge = '<span class="px-2 py-0.5 rounded-full bg-white/10 text-white/70">انتظار</span>';
+        if (c.status === 'locked') stBadge = '<span class="px-2 py-0.5 rounded-full bg-rose-700/70 text-rose-100 font-black">موقوف (غش)</span>';
+        else if (c.removed) stBadge = '<span class="px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-300">مُزال</span>';
+        else if (c.status === 'active') stBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300">يختبر الآن</span>';
+        else if (c.status === 'finished') stBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-600/30 text-emerald-300">مكتمل</span>';
+        return `
+          <tr class="hover:bg-white/5">
+            <td class="p-3 font-black num-ltr" style="color: var(--accent-bright);">${escapeHtml(c.num)}</td>
+            <td class="p-3 font-bold">${escapeHtml(c.name || '-')}</td>
+            <td class="p-3">${stBadge}</td>
+            <td class="p-3 num-ltr">${c.currentQ || 0} / ${c.totalQ || qList.length}</td>
+            <td class="p-3 font-black num-ltr text-emerald-400">${c.score || 0}</td>
+            <td class="p-3">
+              <div class="flex flex-col gap-0.5">
+                <span class="num-ltr font-black ${c.violations > 0 ? 'text-rose-400' : 'text-white/50'}">${c.violations || 0}</span>
+                ${c.lastViolation ? `<span class="text-[10px] text-amber-300 max-w-[180px] truncate" title="${escapeHtml((c.violationLog || []).map(v => v.time + ' • ' + v.reason).join(' | '))}">${escapeHtml(c.lastViolation)}</span>` : ''}
+              </div>
+            </td>
+            <td class="p-3">
+              <div class="flex items-center justify-center gap-1">
+                <button type="button" data-qcremove="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: rgba(239,68,68,0.5); color: #fca5a5;">إزالة/إنهاء</button>
+                <button type="button" data-qcreset="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--accent-bright);">إعادة</button>
+                <button type="button" data-qcdel="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] cursor-pointer" style="border-color: rgba(239,68,68,0.3); color: #f87171;">حذف</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" class="p-6 text-center text-white/50">لا يوجد متسابقون بعد</td></tr>';
+
+      tb.querySelectorAll('[data-qcremove]').forEach(b => b.addEventListener('click', () => {
+        const n = b.dataset.qcremove;
+        if (quizCandidates[n]) { quizCandidates[n].removed = true; quizCandidates[n].status = 'removed'; writeCandidateDoc(quizCandidates[n]); renderQuizAdmin(); toast('تم إخراج المتسابق #' + n); }
+      }));
+      tb.querySelectorAll('[data-qcreset]').forEach(b => b.addEventListener('click', () => {
+        const n = b.dataset.qcreset;
+        if (quizCandidates[n]) { quizCandidates[n] = Object.assign({}, quizCandidates[n], { status: 'waiting', currentQ: 0, totalQ: qList.length, score: 0, violations: 0, lastViolation: '', violationLog: [], removed: false }); writeCandidateDoc(quizCandidates[n]); renderQuizAdmin(); toast('تمت إعادة #' + n); }
+      }));
+      tb.querySelectorAll('[data-qcdel]').forEach(b => b.addEventListener('click', () => {
+        const n = b.dataset.qcdel;
+        delete quizCandidates[n]; saveCandidateLocal();
+        if (fbDb && fbUser) fbDb.collection('quiz_attempts').doc(String(n)).delete().catch(() => {});
+        renderQuizAdmin();
+      }));
+
+      const qlEl = document.getElementById('qadm-questions-list');
+      const search = (document.getElementById('inp-qsearch').value || '').trim().toLowerCase();
+      qlEl.innerHTML = qList.map((q, idx) => {
+        if (search && !(q.text || '').toLowerCase().includes(search)) return '';
+        return `
+          <div class="stage-glass rounded-xl p-3.5 border space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs md:text-sm font-bold leading-relaxed">${escapeHtml(q.text)}</div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-qedit="${idx}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--accent);">تعديل</button>
+                <button type="button" data-qdel="${idx}" class="px-2 py-1 rounded border text-[10px] cursor-pointer" style="border-color: rgba(239,68,68,0.45); color: #f87171;">حذف</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              ${(q.options || []).map((opt, oi) => `<div class="px-2.5 py-1 rounded-lg border ${oi === q.correct ? 'border-emerald-400/70 bg-emerald-600/20 text-emerald-200 font-bold' : 'border-white/10 text-white/75'}">${oi + 1}. ${escapeHtml(opt)} ${oi === q.correct ? '✓' : ''}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+      qlEl.querySelectorAll('[data-qedit]').forEach(b => b.addEventListener('click', () => openQuestionEditor(Number(b.dataset.qedit))));
+      qlEl.querySelectorAll('[data-qdel]').forEach(b => b.addEventListener('click', () => {
+        quizConfig.questions.splice(Number(b.dataset.qdel), 1); saveQuizConfig(true); renderQuizAdmin(); toast('تم حذف السؤال');
+      }));
+
+      const setV = (id, v) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = v; };
+      setV('inp-qset-title', quizConfig.title || '');
+      setV('inp-qset-pts', quizConfig.pointsPerQ || 1);
+      setV('inp-qset-time', quizConfig.defaultTimeSec || 60);
+      setV('inp-qset-maxviol', quizConfig.maxViolations ?? 3);
+      document.getElementById('chk-qset-open').checked = quizConfig.isOpen !== false;
+      document.getElementById('chk-qset-showtimer').checked = quizConfig.showTimer !== false;
+      document.getElementById('chk-qset-showcheats-lb').checked = quizConfig.showCheatsOnLeaderboard !== false;
+      document.getElementById('chk-qset-shuffle').checked = quizConfig.shuffleQuestions !== false;
+    }
+
+    function openQuestionEditor(idx) {
+      qkEditingIdx = idx;
+      const card = document.getElementById('qeditor-card');
+      const q = idx !== null ? quizConfig.questions[idx] : { text: '', options: ['', '', '', ''], correct: 0, timeSec: quizConfig.defaultTimeSec || 60 };
+      document.getElementById('qeditor-title').textContent = idx !== null ? `تعديل السؤال #${idx + 1}` : 'إضافة سؤال جديد';
+      document.getElementById('inp-qe-text').value = q.text || '';
+      for (let i = 0; i < 4; i++) document.getElementById('inp-qe-opt' + i).value = (q.options && q.options[i]) || '';
+      document.getElementById('sel-qe-correct').value = String(q.correct || 0);
+      document.getElementById('inp-qe-time').value = q.timeSec || 60;
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderLeaderboard() {
+      document.getElementById('lb-title').textContent = quizConfig.title || 'لوحة النتائج المباشرة';
+      const el = document.getElementById('lb-list');
+      const arr = Object.values(quizCandidates).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const maxScore = Math.max(1, (quizConfig.questions.length || 70) * (quizConfig.pointsPerQ || 1));
+      el.innerHTML = arr.map((c, idx) => {
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : String(idx + 1)));
+        const pct = Math.min(100, Math.round(((c.score || 0) / maxScore) * 100));
+        return `
+          <div class="stage-glass rounded-2xl p-4 md:p-5 border flex items-center gap-4" style="border-color: ${idx === 0 ? 'var(--accent)' : 'var(--border-gold)'};">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center font-black text-2xl shrink-0" style="background: rgba(212,175,106,0.16); color: var(--accent-bright);">${medal}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="font-cairo font-extrabold text-lg md:text-2xl truncate flex flex-wrap items-center gap-2">
+                  <span>${escapeHtml(c.name || ('متسابق ' + c.num))} <span class="text-xs opacity-60 num-ltr">(#${escapeHtml(c.num)})</span></span>
+                  ${quizConfig.showCheatsOnLeaderboard !== false && c.violations > 0 ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-600/35 border border-rose-400/60 text-rose-200">⚠️ ${c.violations}${c.lastViolation ? ' • ' + escapeHtml(c.lastViolation) : ''}</span>` : ''}
+                  ${c.status === 'locked' ? '<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-red-700 text-white">موقوف</span>' : ''}
+                </div>
+                <div class="text-xs font-bold num-ltr" style="color: var(--text-muted);">${c.currentQ || 0}/${c.totalQ || quizConfig.questions.length}</div>
+              </div>
+              <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: rgba(255,255,255,0.1);">
+                <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background: linear-gradient(90deg, #10b981, var(--accent));"></div>
+              </div>
+            </div>
+            <div class="font-cairo font-black text-3xl md:text-4xl num-ltr shrink-0" style="color: var(--accent-bright);">${c.score || 0}</div>
+          </div>
+        `;
+      }).join('') || '<div class="text-center py-12 opacity-60">بانتظار بدء المتسابقين...</div>';
+    }
+
+    function showLiveCheatAlert(name, num, reason, count) {
+      const msg = `🚨 تنبيه غش مباشر: ${name} (#${num}) — ${reason} (مخالفة #${count})`;
+      const admB = document.getElementById('qadm-cheat-banner'), admT = document.getElementById('qadm-cheat-banner-txt');
+      if (admB && admT) { admT.textContent = msg; admB.classList.remove('hidden'); }
+      if (quizConfig.showCheatsOnLeaderboard !== false) {
+        const lbB = document.getElementById('lb-cheat-banner'), lbT = document.getElementById('lb-cheat-banner-txt');
+        if (lbB && lbT) {
+          lbT.textContent = msg; lbB.classList.remove('hidden');
+          if (lbAlertTimer) clearTimeout(lbAlertTimer);
+          lbAlertTimer = setTimeout(() => lbB.classList.add('hidden'), 9000);
+        }
+      }
+      if (!qkLocked) sfxWarn();
+    }
+
+    function enterCandidateKiosk(cand) {
+      activeCandidate = Object.assign({}, cand, { status: 'active', removed: false, currentQ: 0, totalQ: quizConfig.questions.length, score: 0, violations: cand.violations || 0, startedAt: Date.now() });
+      qkOrder = quizConfig.questions.slice();
+      if (quizConfig.shuffleQuestions !== false) {
+        for (let i = qkOrder.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = qkOrder[i]; qkOrder[i] = qkOrder[j]; qkOrder[j] = tmp;
+        }
+      }
+      qkIndex = 0; qkScore = 0; qkSelectedOpt = null; qkLocked = true;
+      showOnly('quiz-candidate-view');
+      document.body.classList.add('kiosk-locked');
+      document.getElementById('qk-done-curtain').classList.add('hidden');
+      document.getElementById('qk-violation-curtain').classList.add('hidden');
+      document.getElementById('qk-cand-badge').textContent = '#' + activeCandidate.num;
+      document.getElementById('qk-cand-name').textContent = activeCandidate.name || ('متسابق ' + activeCandidate.num);
+      try { history.pushState({ kiosk: true }, '', location.href); history.pushState({ kiosk: true }, '', location.href); } catch (e) {}
+      try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+      writeCandidateDoc(activeCandidate);
+      renderKioskQuestion();
+    }
+
+    function renderKioskQuestion() {
+      if (qkTimerInt) clearInterval(qkTimerInt);
+      if (qkIndex >= qkOrder.length) { finishCandidateQuiz(); return; }
+      const q = qkOrder[qkIndex];
+      qkSelectedOpt = null;
+      document.getElementById('btn-qk-next').disabled = true;
+      document.getElementById('qk-progress-lbl').textContent = `${qkIndex + 1} / ${qkOrder.length}`;
+      document.getElementById('qk-progress-bar').style.width = `${(qkIndex / qkOrder.length) * 100}%`;
+      document.getElementById('qk-qtext').textContent = q.text;
+      const optBox = document.getElementById('qk-options');
+      optBox.innerHTML = (q.options || []).map((opt, oi) => `
+        <button type="button" data-qkopt="${oi}" class="quiz-opt-btn stage-glass rounded-2xl p-4 md:p-5 border-2 text-right flex items-center gap-3 cursor-pointer" style="border-color: var(--border-gold);">
+          <span class="w-9 h-9 rounded-xl flex items-center justify-center font-black num-ltr shrink-0" style="background: rgba(212,175,106,0.18); color: var(--accent-bright);">${oi + 1}</span>
+          <span class="font-amiri text-lg md:text-2xl font-bold leading-snug">${escapeHtml(opt)}</span>
+        </button>
+      `).join('');
+      optBox.querySelectorAll('[data-qkopt]').forEach(btn => btn.addEventListener('click', () => {
+        qkSelectedOpt = Number(btn.dataset.qkopt);
+        optBox.querySelectorAll('[data-qkopt]').forEach(b => b.classList.toggle('selected', b === btn));
+        document.getElementById('btn-qk-next').disabled = false;
+      }));
+
+      const tPill = document.getElementById('qk-timer-pill');
+      if (quizConfig.showTimer !== false) {
+        tPill.classList.remove('hidden');
+        qkSecLeft = q.timeSec || quizConfig.defaultTimeSec || 60;
+        const upd = () => {
+          tPill.textContent = String(Math.floor(qkSecLeft / 60)).padStart(2, '0') + ':' + String(qkSecLeft % 60).padStart(2, '0');
+          tPill.style.color = qkSecLeft <= 10 ? '#f87171' : 'var(--accent-bright)';
+        };
+        upd();
+        qkTimerInt = setInterval(() => {
+          qkSecLeft--;
+          if (qkSecLeft <= 0) { clearInterval(qkTimerInt); advanceKioskQuestion(); }
+          else upd();
+        }, 1000);
+      } else tPill.classList.add('hidden');
+    }
+
+    function advanceKioskQuestion() {
+      if (qkTimerInt) clearInterval(qkTimerInt);
+      const q = qkOrder[qkIndex];
+      if (q && qkSelectedOpt !== null && qkSelectedOpt === q.correct) qkScore += (Number(quizConfig.pointsPerQ) || 1);
+      qkIndex++;
+      if (activeCandidate) { activeCandidate.currentQ = qkIndex; activeCandidate.score = qkScore; writeCandidateDoc(activeCandidate); }
+      renderKioskQuestion();
+    }
+
+    function finishCandidateQuiz() {
+      qkLocked = false;
+      if (qkTimerInt) clearInterval(qkTimerInt);
+      document.body.classList.remove('kiosk-locked');
+      document.getElementById('qk-violation-curtain').classList.add('hidden');
+      document.getElementById('qk-progress-bar').style.width = '100%';
+      if (activeCandidate) { activeCandidate.status = 'finished'; activeCandidate.currentQ = qkOrder.length; activeCandidate.score = qkScore; activeCandidate.finishedAt = Date.now(); writeCandidateDoc(activeCandidate); }
+      document.getElementById('qk-done-title').textContent = 'تم إنهاء الاختبار بنجاح!';
+      document.getElementById('qk-done-sub').textContent = 'شكرًا لمشاركتك في مسابقة العربي';
+      document.getElementById('qk-done-score').textContent = `${qkScore} / ${qkOrder.length * (Number(quizConfig.pointsPerQ) || 1)}`;
+      document.getElementById('qk-done-curtain').classList.remove('hidden');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (typeof confetti === 'function') confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
+    }
+
+    function forceExitQuizKiosk(reasonMsg) {
+      qkLocked = false;
+      if (qkTimerInt) clearInterval(qkTimerInt);
+      document.body.classList.remove('kiosk-locked');
+      document.getElementById('qk-violation-curtain').classList.add('hidden');
+      document.getElementById('qk-done-title').textContent = 'تم إغلاق الاختبار';
+      document.getElementById('qk-done-sub').textContent = reasonMsg;
+      document.getElementById('qk-done-score').textContent = String(qkScore);
+      document.getElementById('qk-done-curtain').classList.remove('hidden');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+
+    function logKioskViolation(reason = 'مغادرة شاشة الاختبار') {
+      if (!qkLocked || !activeCandidate) return;
+      const now = Date.now();
+      if (now - lastViolationTs < 900) return;
+      lastViolationTs = now;
+      const tStr = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      activeCandidate.violations = (activeCandidate.violations || 0) + 1;
+      activeCandidate.lastViolation = reason;
+      if (!Array.isArray(activeCandidate.violationLog)) activeCandidate.violationLog = [];
+      activeCandidate.violationLog.unshift({ time: tStr, reason });
+      if (activeCandidate.violationLog.length > 12) activeCandidate.violationLog.length = 12;
+      const maxV = Number(quizConfig.maxViolations ?? 3);
+      if (maxV > 0 && activeCandidate.violations >= maxV) {
+        activeCandidate.status = 'locked'; activeCandidate.removed = true; writeCandidateDoc(activeCandidate);
+        forceExitQuizKiosk(`تم إيقاف الاختبار تلقائيًا لتجاوز حد المخالفات (${activeCandidate.violations} / ${maxV}) — ${reason}`);
+        return;
+      }
+      writeCandidateDoc(activeCandidate);
+      document.getElementById('qk-violation-reason').textContent = 'السبب: ' + reason;
+      document.getElementById('qk-violation-strikes').textContent = maxV > 0 ? `المخالفة ${activeCandidate.violations} من ${maxV}` : `عدد المخالفات: ${activeCandidate.violations}`;
+      document.getElementById('qk-violation-curtain').classList.remove('hidden');
+      sfxNo();
+    }
+
+    // Anti-Cheat Event Listeners
+    document.addEventListener('contextmenu', (e) => { if (qkLocked) { e.preventDefault(); logKioskViolation('كليك يمين'); } });
+    document.addEventListener('copy', (e) => { if (qkLocked) { e.preventDefault(); logKioskViolation('محاولة نسخ'); } });
+    document.addEventListener('cut', (e) => { if (qkLocked) { e.preventDefault(); logKioskViolation('محاولة قص'); } });
+    document.addEventListener('paste', (e) => { if (qkLocked) { e.preventDefault(); logKioskViolation('محاولة لصق'); } });
+    document.addEventListener('dragstart', (e) => { if (qkLocked) e.preventDefault(); });
+    document.addEventListener('wheel', (e) => { if (qkLocked && (e.ctrlKey || e.metaKey)) { e.preventDefault(); logKioskViolation('محاولة تكبير/تصغير'); } }, { passive: false });
+    document.addEventListener('keydown', (e) => {
+      if (!qkLocked) return;
+      if (e.key === 'PrintScreen') { e.preventDefault(); logKioskViolation('محاولة تصوير الشاشة'); }
+      else if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C','S','i','j','c','s'].includes(e.key))) { e.preventDefault(); logKioskViolation('فتح أدوات المطور / لقطة شاشة'); }
+      else if ((e.ctrlKey || e.metaKey) && ['+','-','=','0','c','v','x','a','f','p','s','u','r','w','t','n','l'].includes(e.key.toLowerCase())) { e.preventDefault(); if (['+','-','=','0'].includes(e.key)) logKioskViolation('محاولة تكبير/تصغير (اختصار)'); }
+      else if (['F5','F11','Tab','Escape','Backspace'].includes(e.key)) e.preventDefault();
+    });
+    window.addEventListener('popstate', () => { if (qkLocked) { history.pushState({ kiosk: true }, '', location.href); logKioskViolation('محاولة الرجوع للخلف'); } });
+    document.addEventListener('visibilitychange', () => { if (qkLocked && document.hidden) logKioskViolation('مغادرة التبويب أو فتح تطبيق آخر'); });
+    window.addEventListener('blur', () => { if (qkLocked) logKioskViolation('فقدان التركيز / نافذة علوية أو إشعار'); });
+    document.addEventListener('fullscreenchange', () => { if (qkLocked && !document.fullscreenElement) logKioskViolation('الخروج من ملء الشاشة'); });
+    window.addEventListener('resize', () => {
+      if (!qkLocked) return;
+      if (Math.abs((window.devicePixelRatio || 1) - initialDpr) > 0.12) { logKioskViolation('تكبير/تصغير الشاشة (Zoom)'); return; }
+      if (window.innerWidth / Math.max(1, initialScreenW) < 0.78 || window.innerHeight / Math.max(1, initialScreenH) < 0.72) logKioskViolation('تقسيم الشاشة أو تصغير النافذة');
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        if (qkLocked && window.visualViewport.scale && Math.abs(window.visualViewport.scale - 1) > 0.08) logKioskViolation('تكبير الشاشة باللمس (Pinch Zoom)');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCandidateLocal();
+      initFirebase();
+      if (viewMode === 'leaderboard') { showOnly('quiz-leaderboard-view'); renderLeaderboard(); }
+      else if (viewMode === 'admin') { showOnly('quiz-admin-view'); renderQuizAdmin(); }
+      else showOnly('quiz-portal');
+
+      document.getElementById('btn-quiz-open-lb').addEventListener('click', () => { showOnly('quiz-leaderboard-view'); renderLeaderboard(); });
+      document.getElementById('btn-qadm-open-lb').addEventListener('click', () => { showOnly('quiz-leaderboard-view'); renderLeaderboard(); });
+      document.getElementById('btn-lb-back').addEventListener('click', () => showOnly('quiz-portal'));
+      document.getElementById('btn-qadm-home').addEventListener('click', () => showOnly('quiz-portal'));
+      document.getElementById('btn-go-quiz-admin').addEventListener('click', () => { showOnly('quiz-admin-view'); renderQuizAdmin(); });
+      document.getElementById('btn-portal-logout').addEventListener('click', () => fbAuth && fbAuth.signOut());
+      document.getElementById('btn-qadm-logout').addEventListener('click', () => fbAuth && fbAuth.signOut().then(() => showOnly('quiz-portal')));
+      document.getElementById('btn-qk-next').addEventListener('click', advanceKioskQuestion);
+      document.getElementById('btn-qk-resume-fs').addEventListener('click', () => {
+        document.getElementById('qk-violation-curtain').classList.add('hidden');
+        try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+      });
+      document.getElementById('btn-qk-exit-done').addEventListener('click', () => showOnly('quiz-portal'));
+      document.getElementById('btn-qadm-dismiss-alert').addEventListener('click', () => document.getElementById('qadm-cheat-banner').classList.add('hidden'));
+
+      document.getElementById('quiz-cand-login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const num = document.getElementById('inp-cand-number').value.trim();
+        const err = document.getElementById('quiz-cand-err');
+        err.classList.add('hidden');
+        if (!quizConfig.isOpen) { err.textContent = 'الاختبار مغلق حاليًا من قِبل المشرف'; err.classList.remove('hidden'); return; }
+        const cand = quizCandidates[num];
+        if (!cand) { err.textContent = 'رقم المتسابق غير مسجّل.'; err.classList.remove('hidden'); return; }
+        if (cand.removed) { err.textContent = 'تم إخراج/إيقاف هذا الرقم بواسطة المشرف.'; err.classList.remove('hidden'); return; }
+        if (cand.status === 'finished') { err.textContent = 'لقد أنهيت هذا الاختبار مسبقًا!'; err.classList.remove('hidden'); return; }
+        enterCandidateKiosk(cand);
+      });
+
+      document.getElementById('quiz-admin-login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = document.getElementById('inp-qadm-email').value.trim();
+        const pass = document.getElementById('inp-qadm-pass').value;
+        const err = document.getElementById('quiz-adm-err');
+        err.classList.add('hidden');
+        fbAuth.signInWithEmailAndPassword(email, pass)
+          .then(() => { document.getElementById('inp-qadm-pass').value = ''; showOnly('quiz-admin-view'); renderQuizAdmin(); })
+          .catch(() => { err.textContent = 'البريد الإلكتروني أو كلمة المرور غير صحيحة'; err.classList.remove('hidden'); });
+      });
+
+      document.querySelectorAll('[data-qtab]').forEach(btn => btn.addEventListener('click', () => {
+        const t = btn.dataset.qtab;
+        document.querySelectorAll('[data-qtab]').forEach(b => {
+          const act = b === btn;
+          b.style.background = act ? 'var(--accent)' : 'transparent';
+          b.style.color = act ? '#16100a' : 'var(--text-secondary)';
+        });
+        document.querySelectorAll('.qtab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'qtab-' + t));
+      }));
+
+      document.getElementById('btn-add-cand').addEventListener('click', () => {
+        const rawNum = document.getElementById('inp-add-cand-num').value.trim();
+        const name = document.getElementById('inp-add-cand-name').value.trim();
+        if (!rawNum) return toast('أدخل رقم المتسابق أو النطاق');
+        if (/^\d+-\d+$/.test(rawNum)) {
+          const [a, b] = rawNum.split('-').map(Number);
+          for (let n = Math.min(a, b); n <= Math.min(Math.max(a, b), Math.min(a, b) + 100); n++) {
+            const k = String(n);
+            if (!quizCandidates[k]) writeCandidateDoc({ num: k, name: 'متسابق ' + k, status: 'waiting', currentQ: 0, totalQ: quizConfig.questions.length, score: 0, violations: 0, removed: false });
+          }
+          toast('تمت إضافة مجموعة الأرقام');
+        } else {
+          writeCandidateDoc({ num: rawNum, name: name || ('متسابق ' + rawNum), status: 'waiting', currentQ: 0, totalQ: quizConfig.questions.length, score: 0, violations: 0, removed: false });
+          toast('تمت إضافة المتسابق #' + rawNum);
+        }
+        document.getElementById('inp-add-cand-num').value = '';
+        document.getElementById('inp-add-cand-name').value = '';
+        renderQuizAdmin();
+      });
+
+      document.getElementById('btn-new-quiz-q').addEventListener('click', () => openQuestionEditor(null));
+      document.getElementById('btn-qeditor-cancel').addEventListener('click', () => document.getElementById('qeditor-card').classList.add('hidden'));
+      document.getElementById('btn-qe-save').addEventListener('click', () => {
+        const text = document.getElementById('inp-qe-text').value.trim();
+        const opts = [0,1,2,3].map(i => document.getElementById('inp-qe-opt' + i).value.trim()).filter(Boolean);
+        if (!text || opts.length < 2) return toast('أدخل نص السؤال وخيارين على الأقل');
+        const obj = { id: 'q_' + Date.now(), text, options: opts, correct: Math.min(opts.length - 1, Number(document.getElementById('sel-qe-correct').value) || 0), timeSec: Math.max(5, Number(document.getElementById('inp-qe-time').value) || 60) };
+        if (qkEditingIdx !== null) quizConfig.questions[qkEditingIdx] = obj; else quizConfig.questions.push(obj);
+        saveQuizConfig(true); document.getElementById('qeditor-card').classList.add('hidden'); renderQuizAdmin(); toast('تم حفظ السؤال');
+      });
+      document.getElementById('inp-qsearch').addEventListener('input', renderQuizAdmin);
+
+      document.getElementById('inp-import-csv').addEventListener('change', (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const lines = String(reader.result).split(/\r?\n/).filter(l => l.trim());
+          const parsed = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || [];
+            const cl = x => (x || '').replace(/^"|"$/g, '').trim();
+            const opts = [cl(cols[2]), cl(cols[3]), cl(cols[4]), cl(cols[5])].filter(Boolean);
+            if (cl(cols[0]) && opts.length >= 2) parsed.push({ id: 'csv_' + i, text: cl(cols[0]), options: opts, correct: Math.min(Math.max(0, (parseInt(cl(cols[7]) || '1', 10) || 1) - 1), opts.length - 1), timeSec: parseInt(cl(cols[8]) || '60', 10) || 60 });
+          }
+          if (parsed.length > 0) { quizConfig.questions = parsed; saveQuizConfig(true); renderQuizAdmin(); toast(`تم استيراد ${parsed.length} سؤالًا`); }
+          else toast('لم يتم العثور على أسئلة صالحة');
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      document.getElementById('btn-qset-save').addEventListener('click', () => {
+        quizConfig.title = document.getElementById('inp-qset-title').value.trim() || 'الاختبار الإلكتروني';
+        quizConfig.pointsPerQ = Math.max(1, Number(document.getElementById('inp-qset-pts').value) || 1);
+        quizConfig.defaultTimeSec = Math.max(10, Number(document.getElementById('inp-qset-time').value) || 60);
+        quizConfig.isOpen = document.getElementById('chk-qset-open').checked;
+        quizConfig.showTimer = document.getElementById('chk-qset-showtimer').checked;
+        quizConfig.maxViolations = Math.max(0, Math.min(20, Number(document.getElementById('inp-qset-maxviol').value) || 0));
+        quizConfig.showCheatsOnLeaderboard = document.getElementById('chk-qset-showcheats-lb').checked;
+        quizConfig.shuffleQuestions = document.getElementById('chk-qset-shuffle').checked;
+        saveQuizConfig(true); renderQuizAdmin(); toast('تم حفظ الإعدادات');
+      });
+      document.getElementById('btn-qset-reset-70').addEventListener('click', () => {
+        quizConfig.questions = JSON.parse(JSON.stringify(DEFAULT_QUIZ_70)); saveQuizConfig(true); renderQuizAdmin(); toast('تمت استعادة الـ 70 سؤالًا');
+      });
+      document.getElementById('btn-qadm-copy-lb').addEventListener('click', () => {
+        const url = window.location.href.split('?')[0] + '?mode=leaderboard';
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('تم نسخ رابط النتائج')).catch(() => toast(url));
+        else toast(url);
+      });
+    });
+  </script>
+</body>
+</html>
