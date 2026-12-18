@@ -387,7 +387,13 @@
           <p class="text-xs md:text-sm font-bold" style="color: var(--text-muted);">تحديث تلقائي مباشر • العربي ٢٠٢٦</p>
         </div>
       </div>
-      <button id="btn-lb-back" type="button" class="h-9 px-3.5 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--text-primary);">إغلاق</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-lb-fullscreen" type="button" class="h-9 px-3.5 rounded-xl border text-xs font-bold cursor-pointer flex items-center gap-1.5" style="border-color: var(--accent); background: rgba(212,175,106,0.16); color: var(--accent-bright);">
+          <i id="ico-lb-fs" data-lucide="maximize" class="w-4 h-4"></i>
+          <span id="txt-lb-fs">ملء الشاشة</span>
+        </button>
+        <button id="btn-lb-back" type="button" class="h-9 px-3.5 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--text-primary);">إغلاق</button>
+      </div>
     </header>
     <div id="lb-cheat-banner" class="hidden max-w-6xl w-full mx-auto mb-4 p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/90 text-rose-100 flex items-center justify-center gap-2.5 shadow-2xl animate-pulse shrink-0">
       <i data-lucide="shield-alert" class="w-5 h-5 text-amber-300 shrink-0"></i>
@@ -1056,7 +1062,35 @@
 
       document.getElementById('btn-quiz-open-lb').addEventListener('click', () => { showOnly('quiz-leaderboard-view'); renderLeaderboard(); });
       document.getElementById('btn-qadm-open-lb').addEventListener('click', () => { showOnly('quiz-leaderboard-view'); renderLeaderboard(); });
-      document.getElementById('btn-lb-back').addEventListener('click', () => showOnly('quiz-portal'));
+      const lbFsBtn = document.getElementById('btn-lb-fullscreen');
+      const syncLbFsUi = () => {
+        const isFs = Boolean(document.fullscreenElement);
+        const txt = document.getElementById('txt-lb-fs');
+        const ico = document.getElementById('ico-lb-fs');
+        if (txt) txt.textContent = isFs ? 'خروج' : 'ملء الشاشة';
+        if (ico) ico.setAttribute('data-lucide', isFs ? 'minimize' : 'maximize');
+        if (window.lucide) lucide.createIcons();
+      };
+      const toggleLbFullscreen = () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      };
+      if (lbFsBtn) lbFsBtn.addEventListener('click', toggleLbFullscreen);
+      document.addEventListener('fullscreenchange', syncLbFsUi);
+      document.addEventListener('keydown', (e) => {
+        const lbView = document.getElementById('quiz-leaderboard-view');
+        if (!qkLocked && lbView && !lbView.classList.contains('hidden') && e.key.toLowerCase() === 'f' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName || '')) {
+          e.preventDefault();
+          toggleLbFullscreen();
+        }
+      });
+      document.getElementById('btn-lb-back').addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+        showOnly('quiz-portal');
+      });
       document.getElementById('btn-qadm-home').addEventListener('click', () => showOnly('quiz-portal'));
       document.getElementById('btn-go-quiz-admin').addEventListener('click', () => { showOnly('quiz-admin-view'); renderQuizAdmin(); });
       document.getElementById('btn-portal-logout').addEventListener('click', () => fbAuth && fbAuth.signOut());
