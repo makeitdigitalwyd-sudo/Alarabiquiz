@@ -65,6 +65,38 @@
     .quiz-opt-btn:active { transform: scale(0.985); }
     .quiz-opt-btn.selected { border-color: var(--accent) !important; background: rgba(212, 175, 106, 0.24) !important; }
     #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 120; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+
+    html, body {
+      overscroll-behavior: none;
+      overscroll-behavior-y: none;
+    }
+    @keyframes rankSwapGlow {
+      0% { transform: scale(1); box-shadow: 0 0 0 rgba(245, 223, 171, 0); }
+      35% { transform: scale(1.035); box-shadow: 0 0 38px rgba(245, 223, 171, 0.55); }
+      100% { transform: scale(1); box-shadow: 0 0 0 rgba(245, 223, 171, 0); }
+    }
+    .rank-changed-glow {
+      animation: rankSwapGlow 1.1s ease-out;
+    }
+    @keyframes cheatLivePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      50% { box-shadow: 0 0 22px 2px rgba(244, 63, 94, 0.25); }
+    }
+    .cheat-live-card {
+      animation: cheatLivePulse 2.2s infinite;
+    }
+    .podium-first {
+      background: linear-gradient(165deg, rgba(212,175,106,0.28) 0%, rgba(28,20,12,0.92) 55%, rgba(16,11,7,0.96) 100%);
+      border-color: rgba(245,223,171,0.85) !important;
+    }
+    .podium-second {
+      background: linear-gradient(165deg, rgba(203,213,225,0.22) 0%, rgba(24,22,20,0.92) 55%, rgba(14,12,10,0.96) 100%);
+      border-color: rgba(203,213,225,0.65) !important;
+    }
+    .podium-third {
+      background: linear-gradient(165deg, rgba(217,119,6,0.24) 0%, rgba(26,18,12,0.92) 55%, rgba(14,10,7,0.96) 100%);
+      border-color: rgba(245,158,11,0.6) !important;
+    }
   </style>
 </head>
 <body>
@@ -357,11 +389,35 @@
       </div>
       <button id="btn-lb-back" type="button" class="h-9 px-3.5 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--text-primary);">إغلاق</button>
     </header>
-    <div id="lb-cheat-banner" class="hidden max-w-5xl w-full mx-auto mb-4 p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/85 text-rose-100 flex items-center justify-center gap-2.5 shadow-2xl animate-pulse">
+    <div id="lb-cheat-banner" class="hidden max-w-6xl w-full mx-auto mb-4 p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-950/90 text-rose-100 flex items-center justify-center gap-2.5 shadow-2xl animate-pulse shrink-0">
       <i data-lucide="shield-alert" class="w-5 h-5 text-amber-300 shrink-0"></i>
       <span id="lb-cheat-banner-txt" class="text-sm md:text-base font-extrabold"></span>
     </div>
-    <div id="lb-list" class="flex-1 overflow-y-auto scroll-thin space-y-3 max-w-5xl w-full mx-auto"></div>
+    <div class="flex-1 overflow-y-auto scroll-thin max-w-6xl w-full mx-auto flex flex-col gap-5 pb-4">
+      <section aria-label="المراكز الثلاثة الأولى">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <h2 class="font-cairo font-black text-base md:text-lg" style="color: var(--accent-bright);">المراكز الثلاثة الأولى (مباشر)</h2>
+          </div>
+          <span id="lb-active-count" class="text-xs font-bold px-3 py-1 rounded-full border num-ltr" style="border-color: var(--border-gold); color: var(--text-muted);">0 متسابق</span>
+        </div>
+        <div id="lb-list" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end"></div>
+      </section>
+      <section id="lb-cheat-panel" class="stage-glass rounded-3xl border border-rose-500/40 p-4 md:p-5 bg-rose-950/20">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span id="lb-cheat-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <h3 class="font-cairo font-black text-base md:text-lg text-rose-200 flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-5 h-5 text-rose-400"></i>
+              <span>مراقبة الغش والمخالفات المباشرة</span>
+            </h3>
+          </div>
+          <span id="lb-cheat-count" class="text-xs font-black px-3 py-1 rounded-full bg-emerald-900/50 border border-emerald-500/40 text-emerald-200 num-ltr">0 مخالفات</span>
+        </div>
+        <div id="lb-cheat-list" class="space-y-2 max-h-60 overflow-y-auto scroll-thin"></div>
+      </section>
+    </div>
   </div>
 
   <div id="toast-container"></div>
@@ -649,34 +705,142 @@
       card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
+    let prevTop3Ranks = {};
     function renderLeaderboard() {
       document.getElementById('lb-title').textContent = quizConfig.title || 'لوحة النتائج المباشرة';
       const el = document.getElementById('lb-list');
-      const arr = Object.values(quizCandidates).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const countEl = document.getElementById('lb-active-count');
+      const allArr = Object.values(quizCandidates).sort((a, b) => {
+        const scoreDiff = (b.score || 0) - (a.score || 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        const violDiff = (a.violations || 0) - (b.violations || 0);
+        if (violDiff !== 0) return violDiff;
+        return (b.currentQ || 0) - (a.currentQ || 0);
+      });
+      if (countEl) countEl.textContent = `${allArr.length} متسابق`;
       const maxScore = Math.max(1, (quizConfig.questions.length || 70) * (quizConfig.pointsPerQ || 1));
-      el.innerHTML = arr.map((c, idx) => {
-        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : String(idx + 1)));
+      const top3 = allArr.slice(0, 3);
+      const nextRanks = {};
+      top3.forEach((c, idx) => { nextRanks[String(c.num)] = idx + 1; });
+
+      // Broadcast podium layout: #2 (right/left), #1 (center elevated), #3
+      const slots = [
+        { rank: 2, medal: '🥈', label: 'المركز الثاني', cls: 'podium-second', orderCls: 'md:order-1', padCls: 'md:py-6', cand: top3[1] || null },
+        { rank: 1, medal: '🥇', label: 'المركز الأول', cls: 'podium-first', orderCls: 'md:order-2', padCls: 'md:py-9', cand: top3[0] || null },
+        { rank: 3, medal: '🥉', label: 'المركز الثالث', cls: 'podium-third', orderCls: 'md:order-3', padCls: 'md:py-5', cand: top3[2] || null }
+      ];
+
+      el.innerHTML = slots.map(slot => {
+        const c = slot.cand;
+        if (!c) {
+          return `
+            <div class="stage-glass rounded-3xl p-5 ${slot.padCls} ${slot.orderCls} border text-center opacity-50 flex flex-col items-center justify-center min-h-[190px]" style="border-color: var(--border-gold);">
+              <div class="text-4xl mb-2">${slot.medal}</div>
+              <div class="font-cairo font-black text-base mb-1" style="color: var(--accent-bright);">${slot.label}</div>
+              <div class="text-xs font-bold" style="color: var(--text-muted);">بانتظار المتسابق...</div>
+            </div>
+          `;
+        }
+        const key = String(c.num);
+        const prevR = prevTop3Ranks[key];
         const pct = Math.min(100, Math.round(((c.score || 0) / maxScore) * 100));
+        let rankBadge = '';
+        let glowCls = '';
+        if (Object.keys(prevTop3Ranks).length > 0) {
+          if (prevR === undefined) {
+            rankBadge = '<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/60 text-emerald-200">★ دخل المنصة</span>';
+            glowCls = 'rank-changed-glow';
+          } else if (prevR > slot.rank) {
+            rankBadge = `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/60 text-emerald-200">▲ صعد من #${prevR}</span>`;
+            glowCls = 'rank-changed-glow';
+          } else if (prevR < slot.rank) {
+            rankBadge = `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200">▼ تراجع من #${prevR}</span>`;
+          }
+        }
         return `
-          <div class="stage-glass rounded-2xl p-4 md:p-5 border flex items-center gap-4" style="border-color: ${idx === 0 ? 'var(--accent)' : 'var(--border-gold)'};">
-            <div class="w-12 h-12 rounded-xl flex items-center justify-center font-black text-2xl shrink-0" style="background: rgba(212,175,106,0.16); color: var(--accent-bright);">${medal}</div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <div class="font-cairo font-extrabold text-lg md:text-2xl truncate flex flex-wrap items-center gap-2">
-                  <span>${escapeHtml(c.name || ('متسابق ' + c.num))} <span class="text-xs opacity-60 num-ltr">(#${escapeHtml(c.num)})</span></span>
-                  ${quizConfig.showCheatsOnLeaderboard !== false && c.violations > 0 ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-600/35 border border-rose-400/60 text-rose-200">⚠️ ${c.violations}${c.lastViolation ? ' • ' + escapeHtml(c.lastViolation) : ''}</span>` : ''}
-                  ${c.status === 'locked' ? '<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-red-700 text-white">موقوف</span>' : ''}
-                </div>
-                <div class="text-xs font-bold num-ltr" style="color: var(--text-muted);">${c.currentQ || 0}/${c.totalQ || quizConfig.questions.length}</div>
+          <div class="stage-glass ${slot.cls} ${slot.orderCls} ${glowCls} rounded-3xl p-5 ${slot.padCls} border-2 flex flex-col items-center text-center gap-3 shadow-2xl transition-all duration-500">
+            <div class="flex items-center gap-2">
+              <span class="text-4xl md:text-5xl leading-none">${slot.medal}</span>
+            </div>
+            <div class="text-xs md:text-sm font-black tracking-wide uppercase px-3 py-1 rounded-full border" style="border-color: var(--border-gold); background: rgba(0,0,0,0.28); color: var(--accent-bright);">${slot.label}</div>
+            <div class="font-cairo font-black text-xl md:text-2xl leading-snug break-words w-full">
+              ${escapeHtml(c.name || ('متسابق ' + c.num))}
+              <div class="text-xs font-bold opacity-70 num-ltr mt-0.5">#${escapeHtml(c.num)}</div>
+            </div>
+            ${rankBadge ? `<div>${rankBadge}</div>` : ''}
+            <div class="font-cairo font-black ${slot.rank === 1 ? 'text-5xl md:text-6xl' : 'text-4xl md:text-5xl'} num-ltr leading-none my-1" style="color: var(--accent-bright);">${c.score || 0}</div>
+            <div class="w-full">
+              <div class="flex justify-between text-[11px] font-bold mb-1 num-ltr" style="color: var(--text-muted);">
+                <span>التقدم: ${c.currentQ || 0}/${c.totalQ || quizConfig.questions.length}</span>
+                <span>${pct}%</span>
               </div>
-              <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: rgba(255,255,255,0.1);">
-                <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background: linear-gradient(90deg, #10b981, var(--accent));"></div>
+              <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: rgba(255,255,255,0.12);">
+                <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background: linear-gradient(90deg, #10b981, var(--accent-bright));"></div>
               </div>
             </div>
-            <div class="font-cairo font-black text-3xl md:text-4xl num-ltr shrink-0" style="color: var(--accent-bright);">${c.score || 0}</div>
+            ${quizConfig.showCheatsOnLeaderboard !== false && c.violations > 0 ? `<div class="text-[11px] font-black px-2.5 py-1 rounded-full bg-rose-600/40 border border-rose-400/70 text-rose-100">⚠️ ${c.violations} مخالفة</div>` : ''}
+            ${c.status === 'locked' ? '<div class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-red-700 text-white">موقوف</div>' : ''}
           </div>
         `;
-      }).join('') || '<div class="text-center py-12 opacity-60">بانتظار بدء المتسابقين...</div>';
+      }).join('');
+      prevTop3Ranks = nextRanks;
+
+      // Live Cheating Monitor Panel
+      const cheatPanel = document.getElementById('lb-cheat-panel');
+      const cheatList = document.getElementById('lb-cheat-list');
+      const cheatCount = document.getElementById('lb-cheat-count');
+      const cheatDot = document.getElementById('lb-cheat-dot');
+      if (cheatPanel && cheatList && cheatCount && cheatDot) {
+        if (quizConfig.showCheatsOnLeaderboard === false) {
+          cheatPanel.classList.add('hidden');
+        } else {
+          cheatPanel.classList.remove('hidden');
+          const cheaters = allArr
+            .filter(c => (c.violations || 0) > 0)
+            .sort((a, b) => {
+              const tA = (a.violationLog && a.violationLog[0] && a.violationLog[0].ts) || 0;
+              const tB = (b.violationLog && b.violationLog[0] && b.violationLog[0].ts) || 0;
+              if (tB !== tA) return tB - tA;
+              return (b.violations || 0) - (a.violations || 0);
+            });
+          const totalViolations = cheaters.reduce((sum, c) => sum + (c.violations || 0), 0);
+          if (cheaters.length === 0) {
+            cheatCount.textContent = '0 مخالفات';
+            cheatCount.className = 'text-xs font-black px-3 py-1 rounded-full bg-emerald-900/50 border border-emerald-500/40 text-emerald-200 num-ltr';
+            cheatDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            cheatList.innerHTML = '<div class="text-center py-4 text-sm font-bold text-emerald-200/80">✓ لا توجد حالات غش أو مخالفات مسجلة حالياً — المراقبة المباشرة نشطة</div>';
+          } else {
+            cheatCount.textContent = `${cheaters.length} مخالفين • ${totalViolations} مخالفة`;
+            cheatCount.className = 'text-xs font-black px-3 py-1 rounded-full bg-rose-600/45 border border-rose-400/70 text-rose-100 num-ltr animate-pulse';
+            cheatDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+            cheatList.innerHTML = cheaters.map(c => {
+              const latest = (c.violationLog && c.violationLog[0]) || null;
+              const latestTime = latest && latest.time ? latest.time : '';
+              const statusBadge = c.status === 'locked'
+                ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-red-700 text-white">موقوف تلقائياً</span>'
+                : (c.removed ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-700 text-white">تم إخراجه</span>'
+                  : '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/30 border border-amber-400/60 text-amber-200">تحذير مباشر</span>');
+              return `
+                <div class="cheat-live-card rounded-2xl px-4 py-3 border border-rose-500/55 bg-rose-950/55 flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-rose-600/40 border border-rose-400/60 flex items-center justify-center font-black text-rose-100 num-ltr shrink-0">⚠️${c.violations}</div>
+                    <div class="min-w-0">
+                      <div class="font-cairo font-extrabold text-sm md:text-base text-white flex flex-wrap items-center gap-2">
+                        <span>${escapeHtml(c.name || ('متسابق ' + c.num))}</span>
+                        <span class="text-xs text-rose-200/80 num-ltr">#${escapeHtml(c.num)}</span>
+                        ${statusBadge}
+                      </div>
+                      <div class="text-xs font-bold text-amber-200 truncate max-w-xl">${escapeHtml(c.lastViolation || (latest && latest.reason) || 'مخالفة أثناء الاختبار')}</div>
+                    </div>
+                  </div>
+                  <div class="text-[11px] font-bold text-rose-200/80 num-ltr shrink-0">${latestTime ? 'آخر رصد: ' + escapeHtml(latestTime) : ''}</div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+      }
+      if (window.lucide) lucide.createIcons();
     }
 
     function showLiveCheatAlert(name, num, reason, count) {
@@ -800,7 +964,7 @@
       activeCandidate.violations = (activeCandidate.violations || 0) + 1;
       activeCandidate.lastViolation = reason;
       if (!Array.isArray(activeCandidate.violationLog)) activeCandidate.violationLog = [];
-      activeCandidate.violationLog.unshift({ time: tStr, reason });
+      activeCandidate.violationLog.unshift({ time: tStr, ts: now, reason });
       if (activeCandidate.violationLog.length > 12) activeCandidate.violationLog.length = 12;
       const maxV = Number(quizConfig.maxViolations ?? 3);
       if (maxV > 0 && activeCandidate.violations >= maxV) {
@@ -831,7 +995,46 @@
     });
     window.addEventListener('popstate', () => { if (qkLocked) { history.pushState({ kiosk: true }, '', location.href); logKioskViolation('محاولة الرجوع للخلف'); } });
     document.addEventListener('visibilitychange', () => { if (qkLocked && document.hidden) logKioskViolation('مغادرة التبويب أو فتح تطبيق آخر'); });
-    window.addEventListener('blur', () => { if (qkLocked) logKioskViolation('فقدان التركيز / نافذة علوية أو إشعار'); });
+    window.addEventListener('blur', () => { if (qkLocked) logKioskViolation('فقدان التركيز / شريط الإشعارات أو نافذة علوية'); });
+    window.addEventListener('pagehide', () => { if (qkLocked) logKioskViolation('إخفاء الشاشة أو فتح تطبيق آخر'); });
+    // Top-edge pull-down gesture detection (notification shade / quick settings / status bar swipe)
+    let topSwipeStartY = null;
+    let topSwipeStartX = null;
+    document.addEventListener('touchstart', (e) => {
+      if (!qkLocked || !e.touches || !e.touches[0]) { topSwipeStartY = null; return; }
+      const t = e.touches[0];
+      if (t.clientY <= 58) {
+        topSwipeStartY = t.clientY;
+        topSwipeStartX = t.clientX;
+      } else {
+        topSwipeStartY = null;
+      }
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!qkLocked || topSwipeStartY === null || !e.touches || !e.touches[0]) return;
+      const t = e.touches[0];
+      const dy = t.clientY - topSwipeStartY;
+      const dx = Math.abs(t.clientX - (topSwipeStartX || 0));
+      if (dy >= 14 && dy > dx) {
+        e.preventDefault();
+        topSwipeStartY = null;
+        logKioskViolation('سحب شريط الإشعارات / أعلى الشاشة');
+      }
+    }, { passive: false });
+    document.addEventListener('touchend', () => { topSwipeStartY = null; }, { passive: true });
+    let topPtrStartY = null;
+    document.addEventListener('pointerdown', (e) => {
+      if (!qkLocked) { topPtrStartY = null; return; }
+      topPtrStartY = (e.clientY <= 48) ? e.clientY : null;
+    }, { passive: true });
+    document.addEventListener('pointermove', (e) => {
+      if (!qkLocked || topPtrStartY === null) return;
+      if (e.clientY - topPtrStartY >= 16) {
+        topPtrStartY = null;
+        logKioskViolation('سحب شريط الإشعارات / أعلى الشاشة');
+      }
+    }, { passive: true });
+    document.addEventListener('pointerup', () => { topPtrStartY = null; }, { passive: true });
     document.addEventListener('fullscreenchange', () => { if (qkLocked && !document.fullscreenElement) logKioskViolation('الخروج من ملء الشاشة'); });
     window.addEventListener('resize', () => {
       if (!qkLocked) return;
