@@ -251,14 +251,18 @@
             </div>
             <button id="btn-ec-cancel" type="button" class="text-xs font-bold cursor-pointer" style="color: var(--text-muted);">إلغاء</button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <div class="sm:col-span-2">
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <div>
               <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الاسم</label>
               <input id="inp-ec-name" type="text" placeholder="اسم المتسابق" class="w-full px-3 py-2 rounded-lg border text-xs font-bold bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
             </div>
             <div>
-              <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الدرجة</label>
-              <input id="inp-ec-score" type="number" min="0" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+              <label class="block text-[10px] mb-1" style="color: var(--text-muted);">درجة الاختبار</label>
+              <input id="inp-ec-score" type="number" step="0.5" min="0" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+            <div>
+              <label class="block text-[10px] mb-1" style="color: var(--accent-bright);">درجة إضافية (برنامج آخر)</label>
+              <input id="inp-ec-extra" type="number" step="0.5" value="0" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--accent); color: var(--accent-bright);" />
             </div>
             <div>
               <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الحالة</label>
@@ -277,7 +281,10 @@
               <input id="inp-ec-violations" type="number" min="0" class="w-20 px-2.5 py-1.5 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
               <button id="btn-ec-clear-viol" type="button" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer" style="border-color: rgba(16,185,129,0.45); color: #6ee7b7;">تصفير المخالفات</button>
             </div>
-            <button id="btn-ec-save" type="button" class="px-5 py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">حفظ التعديلات</button>
+            <div class="flex items-center gap-3">
+              <span id="ec-total-preview" class="text-xs font-black num-ltr px-3 py-1.5 rounded-lg border" style="border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.12); color: #6ee7b7;">المجموع: 0</span>
+              <button id="btn-ec-save" type="button" class="px-5 py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">حفظ التعديلات</button>
+            </div>
           </div>
         </div>
 
@@ -290,7 +297,9 @@
                   <th class="p-3">الاسم</th>
                   <th class="p-3">الحالة</th>
                   <th class="p-3">التقدم</th>
-                  <th class="p-3">الدرجة</th>
+                  <th class="p-3">الاختبار</th>
+                  <th class="p-3">إضافية (يدوي)</th>
+                  <th class="p-3">المجموع</th>
                   <th class="p-3">المخالفات وآخر حدث</th>
                   <th class="p-3 text-center">إجراءات</th>
                 </tr>
@@ -684,7 +693,7 @@
       document.getElementById('qtab-qcount').textContent = String(qList.length);
 
       const tb = document.getElementById('qadm-cands-tbody');
-      const arr = Object.values(quizCandidates).sort((a, b) => (b.score || 0) - (a.score || 0));
+      const arr = Object.values(quizCandidates).sort((a, b) => getTotalScore(b) - getTotalScore(a));
       tb.innerHTML = arr.map((c) => {
         let stBadge = '<span class="px-2 py-0.5 rounded-full bg-white/10 text-white/70">انتظار</span>';
         if (c.status === 'locked') stBadge = '<span class="px-2 py-0.5 rounded-full bg-rose-700/70 text-rose-100 font-black">موقوف (غش)</span>';
@@ -697,7 +706,14 @@
             <td class="p-3 font-bold">${escapeHtml(c.name || '-')}</td>
             <td class="p-3">${stBadge}</td>
             <td class="p-3 num-ltr">${c.currentQ || 0} / ${c.totalQ || qList.length}</td>
-            <td class="p-3 font-black num-ltr text-emerald-400">${c.score || 0}</td>
+            <td class="p-3 font-bold num-ltr text-emerald-300">${c.score || 0}</td>
+            <td class="p-2">
+              <div class="flex items-center gap-1">
+                <input type="number" step="0.5" data-qcextra-inp="${escapeHtml(c.num)}" value="${Number(c.extraMark) || 0}" class="w-16 px-2 py-1 rounded-lg border text-xs font-bold num-ltr bg-black/30 outline-none text-center" style="border-color: var(--accent); color: var(--accent-bright);" />
+                <button type="button" data-qcextra-save="${escapeHtml(c.num)}" title="حفظ الدرجة الإضافية" class="px-1.5 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: rgba(16,185,129,0.5); color: #6ee7b7;">✓</button>
+              </div>
+            </td>
+            <td class="p-3 font-black num-ltr text-sm" style="color: var(--accent-bright);">${getTotalScore(c)}</td>
             <td class="p-3">
               <div class="flex flex-col gap-0.5">
                 <span class="num-ltr font-black ${c.violations > 0 ? 'text-rose-400' : 'text-white/50'}">${c.violations || 0}</span>
@@ -714,8 +730,24 @@
             </td>
           </tr>
         `;
-      }).join('') || '<tr><td colspan="7" class="p-6 text-center text-white/50">لا يوجد متسابقون بعد</td></tr>';
+      }).join('') || '<tr><td colspan="9" class="p-6 text-center text-white/50">لا يوجد متسابقون بعد</td></tr>';
 
+      const saveExtraMark = (n) => {
+        const inp = tb.querySelector(`[data-qcextra-inp="${n}"]`);
+        const c = quizCandidates[n];
+        if (!inp || !c) return;
+        const val = Number(inp.value) || 0;
+        c.extraMark = Math.round(val * 100) / 100;
+        c.totalScore = getTotalScore(c);
+        writeCandidateDoc(c);
+        renderQuizAdmin();
+        renderLeaderboard();
+        toast(`#${n}: المجموع الآن ${c.totalScore}`);
+      };
+      tb.querySelectorAll('[data-qcextra-save]').forEach(b => b.addEventListener('click', () => saveExtraMark(b.dataset.qcextraSave)));
+      tb.querySelectorAll('[data-qcextra-inp]').forEach(inp => inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveExtraMark(inp.dataset.qcextraInp); }
+      }));
       tb.querySelectorAll('[data-qcedit]').forEach(b => b.addEventListener('click', () => {
         const n = b.dataset.qcedit;
         const c = quizCandidates[n];
@@ -724,6 +756,9 @@
         document.getElementById('ec-num-badge').textContent = '#' + c.num;
         document.getElementById('inp-ec-name').value = c.name || '';
         document.getElementById('inp-ec-score').value = String(c.score || 0);
+        document.getElementById('inp-ec-extra').value = String(Number(c.extraMark) || 0);
+        const totPrev = document.getElementById('ec-total-preview');
+        if (totPrev) totPrev.textContent = 'المجموع: ' + getTotalScore(c);
         document.getElementById('sel-ec-status').value = c.removed && c.status !== 'locked' ? 'removed' : (c.status || 'waiting');
         document.getElementById('inp-ec-violations').value = String(c.violations || 0);
         const card = document.getElementById('cand-edit-card');
@@ -795,6 +830,11 @@
       card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
+    function getTotalScore(c) {
+      const q = Number(c && c.score) || 0;
+      const e = Number(c && c.extraMark) || 0;
+      return Math.round((q + e) * 100) / 100;
+    }
     let prevTop3Ranks = {};
     let editingCandNum = null;
 
@@ -840,7 +880,7 @@
     function exportResultsPdf() {
       const qList = quizConfig.questions || [];
       const arr = Object.values(quizCandidates).sort((a, b) => {
-        const sd = (b.score || 0) - (a.score || 0);
+        const sd = getTotalScore(b) - getTotalScore(a);
         if (sd !== 0) return sd;
         const vd = (a.violations || 0) - (b.violations || 0);
         if (vd !== 0) return vd;
@@ -867,7 +907,9 @@
           <td>${idx + 1}</td>
           <td dir="ltr">#${escapeHtml(c.num)}</td>
           <td style="text-align:right;font-weight:700;">${escapeHtml(c.name || '-')}</td>
-          <td style="font-weight:900;color:#065f46;">${c.score || 0}</td>
+          <td>${c.score || 0}</td>
+          <td style="color:#92400e;font-weight:700;">${Number(c.extraMark) || 0}</td>
+          <td style="font-weight:900;color:#065f46;">${getTotalScore(c)}</td>
           <td dir="ltr">${c.currentQ || 0} / ${c.totalQ || qList.length}</td>
           <td>${stText(c)}</td>
           <td style="color:${(c.violations || 0) > 0 ? '#be123c' : '#6b7280'};font-weight:700;">${c.violations || 0}</td>
@@ -948,15 +990,15 @@
       const wCand = top3[i];
       const lbl = i === 0 ? 'المركز الأول' : (i === 1 ? 'المركز الثاني' : 'المركز الثالث');
       const md = i === 0 ? '🥇' : (i === 1 ? '🥈' : '🥉');
-      return `<div class="pod ${i===0?'first':''}"><div class="medal">${md}</div><div style="font-size:11px;color:#6b5a42;font-weight:700;">${lbl}</div><div class="nm">${wCand ? escapeHtml(wCand.name || ('متسابق ' + wCand.num)) + ' (#' + escapeHtml(wCand.num) + ')' : '—'}</div><div class="sc">${wCand ? (wCand.score || 0) : '0'}</div></div>`;
+      return `<div class="pod ${i===0?'first':''}"><div class="medal">${md}</div><div style="font-size:11px;color:#6b5a42;font-weight:700;">${lbl}</div><div class="nm">${wCand ? escapeHtml(wCand.name || ('متسابق ' + wCand.num)) + ' (#' + escapeHtml(wCand.num) + ')' : '—'}</div><div class="sc">${wCand ? getTotalScore(wCand) : '0'}</div></div>`;
     }).join('')}
   </div>
   <h2>جدول النتائج الكامل</h2>
   <table>
     <thead>
-      <tr><th>#</th><th>الرقم</th><th>الاسم</th><th>الدرجة</th><th>التقدم</th><th>الحالة</th><th>المخالفات</th><th>آخر مخالفة</th></tr>
+      <tr><th>#</th><th>الرقم</th><th>الاسم</th><th>الاختبار</th><th>إضافية</th><th>المجموع</th><th>التقدم</th><th>الحالة</th><th>المخالفات</th><th>آخر مخالفة</th></tr>
     </thead>
-    <tbody>${rowsHtml || '<tr><td colspan="8">لا يوجد متسابقون</td></tr>'}</tbody>
+    <tbody>${rowsHtml || '<tr><td colspan="10">لا يوجد متسابقون</td></tr>'}</tbody>
   </table>
   <h2>سجل مراقبة الغش والمخالفات</h2>
   ${violHtml}
@@ -972,7 +1014,7 @@
       const el = document.getElementById('lb-list');
       const countEl = document.getElementById('lb-active-count');
       const allArr = Object.values(quizCandidates).sort((a, b) => {
-        const scoreDiff = (b.score || 0) - (a.score || 0);
+        const scoreDiff = getTotalScore(b) - getTotalScore(a);
         if (scoreDiff !== 0) return scoreDiff;
         const violDiff = (a.violations || 0) - (b.violations || 0);
         if (violDiff !== 0) return violDiff;
@@ -1006,7 +1048,8 @@
         }
         const key = String(c.num);
         const prevR = prevTop3Ranks[key];
-        const pct = Math.min(100, Math.round(((c.score || 0) / maxScore) * 100));
+        const totSc = getTotalScore(c);
+        const pct = Math.min(100, Math.round((totSc / maxScore) * 100));
         let rankBadge = '';
         let glowCls = '';
         if (Object.keys(prevTop3Ranks).length > 0) {
@@ -1034,7 +1077,8 @@
               ${escapeHtml(c.name || ('متسابق ' + c.num))}
               <div class="text-xs font-bold opacity-70 num-ltr mt-0.5">#${escapeHtml(c.num)}</div>
             </div>
-            <div class="font-cairo font-black ${slot.rank === 1 ? 'text-5xl md:text-6xl' : 'text-4xl md:text-5xl'} num-ltr leading-none my-1" style="color: ${hasCheat ? '#fda4af' : 'var(--accent-bright)'};">${c.score || 0}</div>
+            <div class="font-cairo font-black ${slot.rank === 1 ? 'text-5xl md:text-6xl' : 'text-4xl md:text-5xl'} num-ltr leading-none my-1" style="color: ${hasCheat ? '#fda4af' : 'var(--accent-bright)'};">${totSc}</div>
+            ${(Number(c.extraMark) || 0) !== 0 ? `<div class="text-[11px] font-bold num-ltr -mt-2" style="color: ${hasCheat ? '#fecdd3' : 'var(--text-muted)'};">اختبار ${c.score || 0} + إضافي ${Number(c.extraMark)}</div>` : ''}
             <div class="w-full">
               <div class="flex justify-between text-[11px] font-bold mb-1 num-ltr" style="color: ${hasCheat ? '#fecdd3' : 'var(--text-muted)'};">
                 <span>التقدم: ${c.currentQ || 0}/${c.totalQ || quizConfig.questions.length}</span>
@@ -1551,6 +1595,14 @@
         editingCandNum = null;
         document.getElementById('cand-edit-card').classList.add('hidden');
       });
+      const updEcPreview = () => {
+        const s = Number(document.getElementById('inp-ec-score').value) || 0;
+        const x = Number(document.getElementById('inp-ec-extra').value) || 0;
+        const totPrev = document.getElementById('ec-total-preview');
+        if (totPrev) totPrev.textContent = 'المجموع: ' + (Math.round((s + x) * 100) / 100);
+      };
+      document.getElementById('inp-ec-score').addEventListener('input', updEcPreview);
+      document.getElementById('inp-ec-extra').addEventListener('input', updEcPreview);
       document.getElementById('btn-ec-clear-viol').addEventListener('click', () => {
         document.getElementById('inp-ec-violations').value = '0';
       });
@@ -1559,10 +1611,13 @@
         const c = quizCandidates[editingCandNum];
         const newName = document.getElementById('inp-ec-name').value.trim();
         const newScore = Math.max(0, Number(document.getElementById('inp-ec-score').value) || 0);
+        const newExtra = Number(document.getElementById('inp-ec-extra').value) || 0;
         const newStatus = document.getElementById('sel-ec-status').value;
         const newViol = Math.max(0, Number(document.getElementById('inp-ec-violations').value) || 0);
         c.name = newName || ('متسابق ' + c.num);
-        c.score = newScore;
+        c.score = Math.round(newScore * 100) / 100;
+        c.extraMark = Math.round(newExtra * 100) / 100;
+        c.totalScore = getTotalScore(c);
         c.status = newStatus;
         c.removed = (newStatus === 'removed' || newStatus === 'locked');
         c.violations = newViol;
