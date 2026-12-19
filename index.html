@@ -361,7 +361,11 @@
             </div>
             <div>
               <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">الوقت الافتراضي للسؤال (ثانية)</label>
-              <input id="inp-qset-time" type="number" min="10" max="600" value="60" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+              <input id="inp-qset-time" type="number" min="5" max="600" value="60" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+              <label class="flex items-center gap-1.5 mt-1.5 text-[10px] font-bold cursor-pointer" style="color: var(--accent-bright);">
+                <input id="chk-qset-apply-all-time" type="checkbox" checked class="accent-amber-400" />
+                تطبيق هذا الوقت على جميع الأسئلة فوراً
+              </label>
             </div>
           </div>
           <label class="flex items-center justify-between text-xs cursor-pointer pt-1">
@@ -769,6 +773,8 @@
       setV('inp-qset-title', quizConfig.title || '');
       setV('inp-qset-pts', quizConfig.pointsPerQ || 1);
       setV('inp-qset-time', quizConfig.defaultTimeSec || 60);
+      const chkAllT = document.getElementById('chk-qset-apply-all-time');
+      if (chkAllT) chkAllT.checked = quizConfig.useDefaultTimeForAll !== false;
       setV('inp-qset-maxviol', quizConfig.maxViolations ?? 3);
       document.getElementById('chk-qset-open').checked = quizConfig.isOpen !== false;
       document.getElementById('chk-qset-showtimer').checked = quizConfig.showTimer !== false;
@@ -1163,7 +1169,7 @@
       const tPill = document.getElementById('qk-timer-pill');
       if (quizConfig.showTimer !== false) {
         tPill.classList.remove('hidden');
-        qkSecLeft = q.timeSec || quizConfig.defaultTimeSec || 60;
+        qkSecLeft = (quizConfig.useDefaultTimeForAll !== false) ? (Number(quizConfig.defaultTimeSec) || 60) : (Number(q.timeSec) || Number(quizConfig.defaultTimeSec) || 60);
         const upd = () => {
           tPill.textContent = String(Math.floor(qkSecLeft / 60)).padStart(2, '0') + ':' + String(qkSecLeft % 60).padStart(2, '0');
           tPill.style.color = qkSecLeft <= 10 ? '#f87171' : 'var(--accent-bright)';
@@ -1492,7 +1498,13 @@
       document.getElementById('btn-qset-save').addEventListener('click', () => {
         quizConfig.title = document.getElementById('inp-qset-title').value.trim() || 'الاختبار الإلكتروني';
         quizConfig.pointsPerQ = Math.max(1, Number(document.getElementById('inp-qset-pts').value) || 1);
-        quizConfig.defaultTimeSec = Math.max(10, Number(document.getElementById('inp-qset-time').value) || 60);
+        const newDefaultSec = Math.max(5, Number(document.getElementById('inp-qset-time').value) || 60);
+        const applyAllTime = Boolean(document.getElementById('chk-qset-apply-all-time')?.checked);
+        quizConfig.defaultTimeSec = newDefaultSec;
+        quizConfig.useDefaultTimeForAll = applyAllTime;
+        if (applyAllTime && Array.isArray(quizConfig.questions)) {
+          quizConfig.questions.forEach(q => { q.timeSec = newDefaultSec; });
+        }
         quizConfig.isOpen = document.getElementById('chk-qset-open').checked;
         quizConfig.showTimer = document.getElementById('chk-qset-showtimer').checked;
         quizConfig.maxViolations = Math.max(0, Math.min(20, Number(document.getElementById('inp-qset-maxviol').value) || 0));
