@@ -2,7 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="العربي كويز" />
+  <meta name="theme-color" content="#16100a" />
+  <link rel="manifest" href='data:application/manifest+json,{"name":"Al-Arabi Quiz Arena","short_name":"Al-Arabi","start_url":".","display":"fullscreen","orientation":"any","background_color":"#16100a","theme_color":"#16100a"}' />
   <title>العربي — منطقة الاختبار الإلكتروني | Al-Arabi Quiz Arena</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -889,7 +895,7 @@
       document.getElementById('qk-cand-badge').textContent = '#' + activeCandidate.num;
       document.getElementById('qk-cand-name').textContent = activeCandidate.name || ('متسابق ' + activeCandidate.num);
       try { history.pushState({ kiosk: true }, '', location.href); history.pushState({ kiosk: true }, '', location.href); } catch (e) {}
-      try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+      forceEnterPhoneFullscreen();
       writeCandidateDoc(activeCandidate);
       renderKioskQuestion();
     }
@@ -1009,9 +1015,47 @@
       else if (['F5','F11','Tab','Escape','Backspace'].includes(e.key)) e.preventDefault();
     });
     window.addEventListener('popstate', () => { if (qkLocked) { history.pushState({ kiosk: true }, '', location.href); logKioskViolation('محاولة الرجوع للخلف'); } });
-    document.addEventListener('visibilitychange', () => { if (qkLocked && document.hidden) logKioskViolation('مغادرة التبويب أو فتح تطبيق آخر'); });
-    window.addEventListener('blur', () => { if (qkLocked) logKioskViolation('فقدان التركيز / شريط الإشعارات أو نافذة علوية'); });
-    window.addEventListener('pagehide', () => { if (qkLocked) logKioskViolation('إخفاء الشاشة أو فتح تطبيق آخر'); });
+    function forceEnterPhoneFullscreen() {
+      const el = document.documentElement;
+      try {
+        const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+        if (fn && !document.fullscreenElement && !document.webkitFullscreenElement) {
+          const p = fn.call(el, { navigationUI: 'hide' });
+          if (p && typeof p.catch === 'function') p.catch(() => {
+            try { fn.call(el)?.catch?.(() => {}); } catch (err) {}
+          });
+        }
+      } catch (e) {}
+      try { window.scrollTo(0, 1); } catch (e) {}
+    }
+    // Re-lock fullscreen on any tap inside quiz view if phone exited browser fullscreen
+    document.addEventListener('pointerup', () => {
+      if (qkLocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        forceEnterPhoneFullscreen();
+      }
+    }, { passive: true });
+    // OS / Siri / Google Assistant / Screenshot overlay heartbeat gap detector
+    let lastBeatTs = Date.now();
+    setInterval(() => {
+      const now = Date.now();
+      const gap = now - lastBeatTs;
+      lastBeatTs = now;
+      if (qkLocked && gap > 1750) {
+        logKioskViolation('توقّف مفاجئ / تشغيل Siri أو مساعد صوتي أو لقطة شاشة');
+      }
+    }, 450);
+    window.addEventListener('focus', () => { lastBeatTs = Date.now(); });
+    window.addEventListener('beforeprint', () => { if (qkLocked) logKioskViolation('محاولة طباعة أو تصوير الشاشة'); });
+    document.addEventListener('visibilitychange', () => {
+      lastBeatTs = Date.now();
+      if (qkLocked && document.hidden) logKioskViolation('مغادرة المتصفح أو فتح Siri / تطبيق آخر');
+    });
+    window.addEventListener('blur', () => {
+      if (qkLocked) logKioskViolation('فقدان التركيز / تشغيل Siri أو مساعد صوتي أو إشعار / لقطة شاشة');
+    });
+    window.addEventListener('pagehide', () => {
+      if (qkLocked) logKioskViolation('إخفاء الشاشة أو تشغيل Siri / تطبيق آخر');
+    });
     // Top-edge pull-down gesture detection (notification shade / quick settings / status bar swipe)
     let topSwipeStartY = null;
     let topSwipeStartX = null;
@@ -1118,7 +1162,7 @@
       document.getElementById('btn-qk-next').addEventListener('click', advanceKioskQuestion);
       document.getElementById('btn-qk-resume-fs').addEventListener('click', () => {
         document.getElementById('qk-violation-curtain').classList.add('hidden');
-        try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+        forceEnterPhoneFullscreen();
       });
       document.getElementById('btn-qk-exit-done').addEventListener('click', () => showOnly('quiz-portal'));
       document.getElementById('btn-qadm-dismiss-alert').addEventListener('click', () => document.getElementById('qadm-cheat-banner').classList.add('hidden'));
