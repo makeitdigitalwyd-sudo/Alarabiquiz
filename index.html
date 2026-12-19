@@ -195,6 +195,9 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <button id="btn-qadm-export-pdf" type="button" class="h-9 px-3 rounded-lg border text-xs font-bold cursor-pointer flex items-center gap-1.5" style="border-color: rgba(16,185,129,0.55); background: rgba(16,185,129,0.14); color: #6ee7b7;">
+          <i data-lucide="file-down" class="w-3.5 h-3.5"></i> تصدير النتائج PDF
+        </button>
         <button id="btn-qadm-copy-lb" type="button" class="h-9 px-3 rounded-lg border text-xs font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--accent-bright);">نسخ رابط النتائج</button>
         <button id="btn-qadm-open-lb" type="button" class="h-9 px-3 rounded-lg text-xs font-extrabold cursor-pointer flex items-center gap-1.5" style="background: var(--accent); color: #16100a;">
           <i data-lucide="trophy" class="w-3.5 h-3.5"></i> لوحة النتائج للشاشة
@@ -221,11 +224,60 @@
         </div>
 
         <div class="stage-glass rounded-2xl p-4 border space-y-3">
-          <div class="text-xs font-extrabold" style="color: var(--accent-bright);">إضافة متسابق (أو نطاق أرقام مثل 101-120)</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-extrabold" style="color: var(--accent-bright);">إضافة متسابق (أو نطاق أرقام مثل 101-120)</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-sample-cands-csv" type="button" class="h-8 px-3 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer" style="border-color: var(--border-gold); color: var(--text-secondary);">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> تحميل نموذج CSV
+              </button>
+              <label class="h-8 px-3 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer" style="border-color: var(--accent); background: rgba(212,175,106,0.14); color: var(--accent-bright);">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> استيراد متسابقين CSV
+                <input id="inp-import-cands-csv" type="file" accept=".csv,.txt" class="hidden" />
+              </label>
+            </div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
             <input id="inp-add-cand-num" type="text" placeholder="الرقم أو النطاق (101 أو 101-120)" class="px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
             <input id="inp-add-cand-name" type="text" placeholder="اسم المتسابق (اختياري للنطاق)" class="sm:col-span-2 px-3 py-2 rounded-lg border text-xs bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
             <button id="btn-add-cand" type="button" class="py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">+ إضافة متسابق</button>
+          </div>
+        </div>
+
+        <div id="cand-edit-card" class="hidden stage-glass rounded-2xl p-4 border-2 space-y-3" style="border-color: var(--accent);">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-extrabold flex items-center gap-2" style="color: var(--accent-bright);">
+              <span>تعديل بيانات المتسابق</span>
+              <span id="ec-num-badge" class="px-2 py-0.5 rounded-full bg-black/40 border text-[11px] num-ltr" style="border-color: var(--border-gold);">#</span>
+            </div>
+            <button id="btn-ec-cancel" type="button" class="text-xs font-bold cursor-pointer" style="color: var(--text-muted);">إلغاء</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الاسم</label>
+              <input id="inp-ec-name" type="text" placeholder="اسم المتسابق" class="w-full px-3 py-2 rounded-lg border text-xs font-bold bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+            <div>
+              <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الدرجة</label>
+              <input id="inp-ec-score" type="number" min="0" class="w-full px-3 py-2 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+            </div>
+            <div>
+              <label class="block text-[10px] mb-1" style="color: var(--text-muted);">الحالة</label>
+              <select id="sel-ec-status" class="w-full px-2 py-2 rounded-lg border text-xs font-bold outline-none" style="border-color: var(--border-gold); background: var(--panel-bg); color: var(--text-primary);">
+                <option value="waiting">انتظار</option>
+                <option value="active">يختبر الآن</option>
+                <option value="finished">مكتمل</option>
+                <option value="locked">موقوف (غش)</option>
+                <option value="removed">مُزال</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label class="text-[11px] font-bold" style="color: var(--text-muted);">المخالفات:</label>
+              <input id="inp-ec-violations" type="number" min="0" class="w-20 px-2.5 py-1.5 rounded-lg border text-xs font-bold num-ltr bg-transparent outline-none" style="border-color: var(--border-gold); color: var(--text-primary);" />
+              <button id="btn-ec-clear-viol" type="button" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer" style="border-color: rgba(16,185,129,0.45); color: #6ee7b7;">تصفير المخالفات</button>
+            </div>
+            <button id="btn-ec-save" type="button" class="px-5 py-2 rounded-lg text-xs font-extrabold cursor-pointer" style="background: var(--accent); color: #16100a;">حفظ التعديلات</button>
           </div>
         </div>
 
@@ -650,6 +702,7 @@
             </td>
             <td class="p-3">
               <div class="flex items-center justify-center gap-1">
+                <button type="button" data-qcedit="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: rgba(96,165,250,0.5); color: #93c5fd;">تعديل</button>
                 <button type="button" data-qcremove="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: rgba(239,68,68,0.5); color: #fca5a5;">إزالة/إنهاء</button>
                 <button type="button" data-qcreset="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] font-bold cursor-pointer" style="border-color: var(--border-gold); color: var(--accent-bright);">إعادة</button>
                 <button type="button" data-qcdel="${escapeHtml(c.num)}" class="px-2 py-1 rounded border text-[10px] cursor-pointer" style="border-color: rgba(239,68,68,0.3); color: #f87171;">حذف</button>
@@ -659,6 +712,20 @@
         `;
       }).join('') || '<tr><td colspan="7" class="p-6 text-center text-white/50">لا يوجد متسابقون بعد</td></tr>';
 
+      tb.querySelectorAll('[data-qcedit]').forEach(b => b.addEventListener('click', () => {
+        const n = b.dataset.qcedit;
+        const c = quizCandidates[n];
+        if (!c) return;
+        editingCandNum = n;
+        document.getElementById('ec-num-badge').textContent = '#' + c.num;
+        document.getElementById('inp-ec-name').value = c.name || '';
+        document.getElementById('inp-ec-score').value = String(c.score || 0);
+        document.getElementById('sel-ec-status').value = c.removed && c.status !== 'locked' ? 'removed' : (c.status || 'waiting');
+        document.getElementById('inp-ec-violations').value = String(c.violations || 0);
+        const card = document.getElementById('cand-edit-card');
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }));
       tb.querySelectorAll('[data-qcremove]').forEach(b => b.addEventListener('click', () => {
         const n = b.dataset.qcremove;
         if (quizCandidates[n]) { quizCandidates[n].removed = true; quizCandidates[n].status = 'removed'; writeCandidateDoc(quizCandidates[n]); renderQuizAdmin(); toast('تم إخراج المتسابق #' + n); }
@@ -723,6 +790,177 @@
     }
 
     let prevTop3Ranks = {};
+    let editingCandNum = null;
+
+    function parseCsvLine(line) {
+      const res = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === ',' && !inQ) {
+          res.push(cur.trim()); cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function downloadSampleParticipantsCsv() {
+      const sample = [
+        'number,name',
+        '101,أحمد محمد',
+        '102,فاطمة علي',
+        '103,خالد حسن',
+        '104,مريم سعيد',
+        '105,عمر إبراهيم'
+      ].join('\n');
+      const blob = new Blob(['\uFEFF' + sample], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sample_participants.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('تم تحميل ملف نموذج المتسابقين CSV');
+    }
+
+    function exportResultsPdf() {
+      const qList = quizConfig.questions || [];
+      const arr = Object.values(quizCandidates).sort((a, b) => {
+        const sd = (b.score || 0) - (a.score || 0);
+        if (sd !== 0) return sd;
+        const vd = (a.violations || 0) - (b.violations || 0);
+        if (vd !== 0) return vd;
+        return (b.currentQ || 0) - (a.currentQ || 0);
+      });
+      const eligible = arr.filter(c => !c.removed && c.status !== 'removed');
+      const top3 = eligible.slice(0, 3);
+      const finishedCount = arr.filter(c => c.status === 'finished').length;
+      const activeCount = arr.filter(c => c.status === 'active').length;
+      const removedCount = arr.filter(c => c.removed || c.status === 'removed' || c.status === 'locked').length;
+      const totalViol = arr.reduce((s, c) => s + (c.violations || 0), 0);
+      const nowStr = new Date().toLocaleString('ar-EG');
+
+      const stText = (c) => {
+        if (c.status === 'locked') return 'موقوف (غش)';
+        if (c.removed || c.status === 'removed') return 'مُزال';
+        if (c.status === 'finished') return 'مكتمل';
+        if (c.status === 'active') return 'يختبر الآن';
+        return 'انتظار';
+      };
+
+      const rowsHtml = arr.map((c, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td dir="ltr">#${escapeHtml(c.num)}</td>
+          <td style="text-align:right;font-weight:700;">${escapeHtml(c.name || '-')}</td>
+          <td style="font-weight:900;color:#065f46;">${c.score || 0}</td>
+          <td dir="ltr">${c.currentQ || 0} / ${c.totalQ || qList.length}</td>
+          <td>${stText(c)}</td>
+          <td style="color:${(c.violations || 0) > 0 ? '#be123c' : '#6b7280'};font-weight:700;">${c.violations || 0}</td>
+          <td style="text-align:right;font-size:11px;">${escapeHtml(c.lastViolation || '-')}</td>
+        </tr>
+      `).join('');
+
+      const violCandidates = arr.filter(c => (c.violations || 0) > 0);
+      const violHtml = violCandidates.length === 0
+        ? '<p style="color:#065f46;font-weight:700;">لا توجد أي مخالفات أو محاولات غش مسجّلة.</p>'
+        : violCandidates.map(c => {
+            const logs = (c.violationLog || []).map(v => `<li><span dir="ltr">[${escapeHtml(v.time || '')}]</span> ${escapeHtml(v.reason || '')}</li>`).join('');
+            return `
+              <div class="vlog-card">
+                <div class="vlog-head">${escapeHtml(c.name || ('متسابق ' + c.num))} <span dir="ltr">(#${escapeHtml(c.num)})</span> — ${c.violations} مخالفة (${stText(c)})</div>
+                <ul>${logs || `<li>${escapeHtml(c.lastViolation || 'مخالفة')}</li>`}</ul>
+              </div>
+            `;
+          }).join('');
+
+      const w = window.open('', '_blank');
+      if (!w) { toast('يرجى السماح بالنوافذ المنبثقة لتصدير PDF'); return; }
+      const docHtml = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<title>تقرير نتائج - ${escapeHtml(quizConfig.title || 'مسابقة العربي')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Cairo', sans-serif; color: #1f1710; background: #fff; margin: 0; padding: 18px; }
+  .header { border-bottom: 3px solid #b48a3e; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  h1 { margin: 0; font-size: 24px; color: #4a3418; }
+  .sub { font-size: 12px; color: #6b5a42; margin-top: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
+  .kpi { border: 1px solid #e5d4b0; background: #fbf7ee; border-radius: 10px; padding: 10px; text-align: center; }
+  .kpi .v { font-size: 20px; font-weight: 900; color: #4a3418; }
+  .kpi .l { font-size: 11px; color: #6b5a42; }
+  .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+  .pod { border: 2px solid #d4af6a; border-radius: 12px; padding: 12px; text-align: center; background: #fdfaf2; }
+  .pod.first { border-color: #b48a3e; background: #faf1dc; }
+  .pod .medal { font-size: 22px; }
+  .pod .nm { font-weight: 900; font-size: 14px; margin: 4px 0; }
+  .pod .sc { font-weight: 900; font-size: 20px; color: #065f46; }
+  h2 { font-size: 16px; color: #4a3418; margin: 18px 0 8px; border-right: 4px solid #b48a3e; padding-right: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid #dfd3ba; padding: 7px 8px; text-align: center; }
+  th { background: #3b2a14; color: #f5dfab; font-weight: 800; }
+  tr:nth-child(even) td { background: #fbf8f1; }
+  .vlog-card { border: 1px solid #fecdd3; background: #fff1f2; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; page-break-inside: avoid; }
+  .vlog-head { font-weight: 800; color: #9f1239; font-size: 13px; margin-bottom: 4px; }
+  .vlog-card ul { margin: 0; padding-right: 18px; font-size: 11px; color: #881337; }
+  .print-bar { margin-bottom: 14px; text-align: left; }
+  .print-btn { background: #3b2a14; color: #f5dfab; border: none; padding: 8px 18px; border-radius: 8px; font-family: inherit; font-weight: 800; cursor: pointer; }
+  @media print { .print-bar { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="print-bar"><button class="print-btn" onclick="window.print()">طباعة / حفظ كملف PDF</button></div>
+  <div class="header">
+    <div>
+      <h1>تقرير نتائج مسابقة العربي</h1>
+      <div class="sub">${escapeHtml(quizConfig.title || 'الاختبار الإلكتروني')} • ${qList.length} سؤالًا</div>
+    </div>
+    <div class="sub" style="text-align:left;">تاريخ التقرير: ${escapeHtml(nowStr)}</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="v">${arr.length}</div><div class="l">إجمالي المتسابقين</div></div>
+    <div class="kpi"><div class="v">${finishedCount}</div><div class="l">مكتملون</div></div>
+    <div class="kpi"><div class="v">${activeCount}</div><div class="l">يختبرون الآن</div></div>
+    <div class="kpi"><div class="v">${removedCount}</div><div class="l">موقوفون / مُزالون</div></div>
+    <div class="kpi"><div class="v" style="color:#be123c;">${totalViol}</div><div class="l">إجمالي المخالفات</div></div>
+  </div>
+  <h2>الفائزون بالمراكز الثلاثة الأولى</h2>
+  <div class="podium">
+    ${[0,1,2].map(i => {
+      const wCand = top3[i];
+      const lbl = i === 0 ? 'المركز الأول' : (i === 1 ? 'المركز الثاني' : 'المركز الثالث');
+      const md = i === 0 ? '🥇' : (i === 1 ? '🥈' : '🥉');
+      return `<div class="pod ${i===0?'first':''}"><div class="medal">${md}</div><div style="font-size:11px;color:#6b5a42;font-weight:700;">${lbl}</div><div class="nm">${wCand ? escapeHtml(wCand.name || ('متسابق ' + wCand.num)) + ' (#' + escapeHtml(wCand.num) + ')' : '—'}</div><div class="sc">${wCand ? (wCand.score || 0) : '0'}</div></div>`;
+    }).join('')}
+  </div>
+  <h2>جدول النتائج الكامل</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>الرقم</th><th>الاسم</th><th>الدرجة</th><th>التقدم</th><th>الحالة</th><th>المخالفات</th><th>آخر مخالفة</th></tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="8">لا يوجد متسابقون</td></tr>'}</tbody>
+  </table>
+  <h2>سجل مراقبة الغش والمخالفات</h2>
+  ${violHtml}
+  <script>setTimeout(() => { window.print(); }, 600);<\/script>
+</body>
+</html>`;
+      w.document.open();
+      w.document.write(docHtml);
+      w.document.close();
+    }
     function renderLeaderboard() {
       document.getElementById('lb-title').textContent = quizConfig.title || 'لوحة النتائج المباشرة';
       const el = document.getElementById('lb-list');
@@ -1264,6 +1502,65 @@
       });
       document.getElementById('btn-qset-reset-70').addEventListener('click', () => {
         quizConfig.questions = JSON.parse(JSON.stringify(DEFAULT_QUIZ_70)); saveQuizConfig(true); renderQuizAdmin(); toast('تمت استعادة الـ 70 سؤالًا');
+      });
+      document.getElementById('btn-qadm-export-pdf').addEventListener('click', exportResultsPdf);
+      document.getElementById('btn-sample-cands-csv').addEventListener('click', downloadSampleParticipantsCsv);
+      document.getElementById('inp-import-cands-csv').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '').replace(/^\uFEFF/, '');
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          let imported = 0;
+          lines.forEach((line, idx) => {
+            const cols = parseCsvLine(line);
+            if (!cols.length) return;
+            const rawNum = (cols[0] || '').replace(/^#/, '').trim();
+            const rawName = (cols[1] || '').trim();
+            if (!rawNum) return;
+            if (idx === 0 && /^(number|num|id|code|roll|الرقم|رقم)$/i.test(rawNum)) return;
+            const existing = quizCandidates[rawNum];
+            if (existing) {
+              if (rawName) existing.name = rawName;
+              writeCandidateDoc(existing);
+            } else {
+              writeCandidateDoc({ num: rawNum, name: rawName || ('متسابق ' + rawNum), status: 'waiting', currentQ: 0, totalQ: (quizConfig.questions || []).length, score: 0, violations: 0, lastViolation: '', violationLog: [], removed: false });
+            }
+            imported++;
+          });
+          e.target.value = '';
+          renderQuizAdmin();
+          toast(imported > 0 ? `تم استيراد ${imported} متسابقًا بنجاح` : 'لم يتم العثور على صفوف صالحة في الملف');
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+      document.getElementById('btn-ec-cancel').addEventListener('click', () => {
+        editingCandNum = null;
+        document.getElementById('cand-edit-card').classList.add('hidden');
+      });
+      document.getElementById('btn-ec-clear-viol').addEventListener('click', () => {
+        document.getElementById('inp-ec-violations').value = '0';
+      });
+      document.getElementById('btn-ec-save').addEventListener('click', () => {
+        if (!editingCandNum || !quizCandidates[editingCandNum]) return;
+        const c = quizCandidates[editingCandNum];
+        const newName = document.getElementById('inp-ec-name').value.trim();
+        const newScore = Math.max(0, Number(document.getElementById('inp-ec-score').value) || 0);
+        const newStatus = document.getElementById('sel-ec-status').value;
+        const newViol = Math.max(0, Number(document.getElementById('inp-ec-violations').value) || 0);
+        c.name = newName || ('متسابق ' + c.num);
+        c.score = newScore;
+        c.status = newStatus;
+        c.removed = (newStatus === 'removed' || newStatus === 'locked');
+        c.violations = newViol;
+        if (newViol === 0) { c.lastViolation = ''; c.violationLog = []; }
+        writeCandidateDoc(c);
+        editingCandNum = null;
+        document.getElementById('cand-edit-card').classList.add('hidden');
+        renderQuizAdmin();
+        renderLeaderboard();
+        toast('تم حفظ تعديلات المتسابق #' + c.num);
       });
       document.getElementById('btn-qadm-copy-lb').addEventListener('click', () => {
         const url = window.location.href.split('?')[0] + '?mode=leaderboard';
